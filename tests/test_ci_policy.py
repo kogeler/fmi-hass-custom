@@ -266,19 +266,20 @@ def test_release_reuses_ci_and_writes_only_in_publish_job() -> None:
     assert release.count("contents: write") == 1
 
 
-def test_pr_body_is_the_only_pull_request_target_write_boundary() -> None:
-    """Untrusted head code cannot execute with the metadata write token."""
+def test_pr_body_is_a_same_repository_metadata_write_boundary() -> None:
+    """No workflow uses pull_request_target; only same-repository heads get the PR write token."""
     combined = "\n".join(
         _workflow(name)
         for name in ("ci.yml", "dependency-submission.yml", "pr-body.yml", "release.yml")
     )
-    pr_body = _workflow("pr-body.yml")
-    assert combined.count("pull_request_target:") == 1
-    assert "pull-requests: write" in pr_body
-    assert "contents: write" not in pr_body
-    assert "github.rest.repos.getContent" in pr_body
-    assert "python .github/scripts/pr_body.py" in pr_body
-    assert "repository: ${{ github.event.pull_request.head.repo" not in pr_body
-    assert "ref: ${{ github.event.pull_request.head.sha }}" not in pr_body
-    assert "pip install" not in pr_body
-    assert "secrets." not in pr_body
+    assert "pull_request_target" not in combined
+
+    pr_body_text = _workflow("pr-body.yml")
+    pr_body = yaml.safe_load(pr_body_text)
+    assert pr_body["permissions"] == {"contents": "read", "pull-requests": "write"}
+    (job,) = pr_body["jobs"].values()
+    assert job["if"] == "github.event.pull_request.head.repo.full_name == github.repository"
+    assert "permissions" not in job
+    assert "contents: write" not in pr_body_text
+    assert "pip install" not in pr_body_text
+    assert "secrets." not in pr_body_text

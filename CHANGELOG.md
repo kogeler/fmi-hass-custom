@@ -27,6 +27,10 @@ All notable changes to this project are documented in this file.
   version is accepted as a change without a release, and a changed version must still be higher;
   the manifest and a dated changelog section must match the version either way. Maintenance pull
   requests therefore pass the required check without a bypass.
+- Pull-request descriptions are generated from this changelog again. GitHub now blocks the
+  privileged pull-request trigger in public repositories by default, so the description update runs
+  on the ordinary pull-request event, only for branches of this repository. Descriptions of pull
+  requests from forks are no longer updated.
 
 ## 1.4.0 - 2026-11-09
 

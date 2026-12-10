@@ -39,18 +39,19 @@ release publication MAY receive `contents: write` only in their dedicated jobs.
 - [`test_dependency_submission_has_a_separate_trusted_write_boundary`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_dependency_submission_has_a_separate_trusted_write_boundary`
 - [`test_release_reuses_ci_and_writes_only_in_publish_job`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_release_reuses_ci_and_writes_only_in_publish_job`
 
-### `CIR-004` — PR-body automation never executes pull-request code
+### `CIR-004` — PR-body automation writes only for same-repository pull requests
 
-**Contract:** `pr-body.yml` MUST be the sole `pull_request_target` workflow. It MUST execute trusted
-default-branch code, treat bounded head `CHANGELOG.md` content as inert data, recheck update races,
-and MUST NOT check out/execute head code or receive repository-content write permission. The
-generated section MUST join wrapped changelog lines, because GitHub renders single newlines in PR
-bodies as hard breaks.
+**Contract:** No workflow MAY use `pull_request_target`. `pr-body.yml` MUST run on `pull_request`
+only when the head repository is this repository, so the pull-request write token never reaches
+fork code; fork pull-request bodies stay unchanged. It MUST hold only read-only contents and
+pull-request write permission, use no secrets or package installs, build the managed section from
+the exact head's bounded `CHANGELOG.md`, and recheck update races. The generated section MUST join
+wrapped changelog lines, because GitHub renders single newlines in PR bodies as hard breaks.
 
 **Evidence:**
 
-- [`test_pr_body_is_the_only_pull_request_target_write_boundary`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_pr_body_is_the_only_pull_request_target_write_boundary`
-- [`test_workflow_never_checks_out_or_executes_head_code`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_workflow_never_checks_out_or_executes_head_code`
+- [`test_pr_body_is_a_same_repository_metadata_write_boundary`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_pr_body_is_a_same_repository_metadata_write_boundary`
+- [`test_workflow_syncs_only_same_repository_heads_and_rechecks_races`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_workflow_syncs_only_same_repository_heads_and_rechecks_races`
 - [`test_rejects_body_above_github_limit`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_rejects_body_above_github_limit`
 - [`test_joins_wrapped_changelog_lines_for_github`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_joins_wrapped_changelog_lines_for_github`
 

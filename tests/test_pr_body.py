@@ -182,19 +182,21 @@ def test_rejects_body_above_github_limit(tmp_path: Path) -> None:
     assert not output.exists()
 
 
-def test_workflow_never_checks_out_or_executes_head_code() -> None:
-    """The privileged metadata workflow treats the head changelog only as data."""
+def test_workflow_syncs_only_same_repository_heads_and_rechecks_races() -> None:
+    """The metadata workflow reads the exact same-repository head and never races an edit."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    assert "pull_request_target:" in workflow
-    assert "pull-requests: write" in workflow
-    assert "github.rest.repos.getContent" in workflow
+    assert "\n  pull_request:\n" in workflow
+    assert "pull_request_target" not in workflow
+    assert "if: github.event.pull_request.head.repo.full_name == github.repository" in workflow
+    assert "ref: ${{ github.event.pull_request.head.sha }}" in workflow
+    assert "repository: ${{ github.event.pull_request.head.repo" not in workflow
+    assert "--changelog CHANGELOG.md" in workflow
+    assert "python .github/scripts/pr_body.py" in workflow
     assert workflow.count("github.rest.pulls.get") == 2
     assert "github.rest.pulls.update" in workflow
-    assert "python .github/scripts/pr_body.py" in workflow
-    assert "ref: ${{ github.event.pull_request.head.sha }}" not in workflow
-    assert "repository: ${{ github.event.pull_request.head.repo" not in workflow
-    assert "allow-unsafe-pr-checkout" not in workflow
+    assert "currentBody !== previousBody" in workflow
+    assert "refusing overwrite" in workflow
     assert "git fetch" not in workflow
     assert "pip install" not in workflow
     assert "secrets." not in workflow
