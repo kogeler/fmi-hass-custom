@@ -4,6 +4,26 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+### Runtime operation
+
+- Verified the integration on Home Assistant 2026.12. No runtime code change was required, and the
+  minimum supported Home Assistant release is unchanged.
+
+### Security
+
+- Updated filelock in the hash locks to a release that fixes newly published vulnerabilities, and
+  the lock resolver no longer runs a pip release with a known vulnerability. This affects only the
+  development and test environment; the integration does not use either package.
+
+### Development and maintenance
+
+- Updated the reproducible development and test reference to the latest stable Home Assistant with
+  its matching test helper and test tools, and regenerated the hash locks.
+- Restored current pip-tools and pip in the lock resolver now that pip-tools again reads
+  PyPI-published digests instead of downloading every distribution file to hash it.
+
 ## 1.4.0 - 2026-11-09
 
 ### User-facing features
