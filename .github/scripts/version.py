@@ -136,10 +136,10 @@ def _version_from_base_tree(root: Path) -> Version:
     return Version.parse(value, source="base manifest.json version")
 
 
-def _require_increment(current: Version, base: Version) -> None:
-    """Require a strict semantic version increase."""
-    if current <= base:
-        raise VersionError(f".version {current} must be greater than base version {base}")
+def _require_no_decrease(current: Version, base: Version) -> None:
+    """Apply the CIR-005 version progression rule against the exact base."""
+    if current < base:
+        raise VersionError(f".version {current} must not be lower than base version {base}")
 
 
 def _sync_manifest(root: Path, *, check: bool) -> Version:
@@ -201,10 +201,10 @@ def _run(args: argparse.Namespace) -> None:
     version = _validate_current(root)
     if args.command == "check":
         if args.base_root is not None:
-            _require_increment(version, _version_from_base_tree(args.base_root.resolve()))
+            _require_no_decrease(version, _version_from_base_tree(args.base_root.resolve()))
         elif args.base_version is not None:
             base = Version.parse(args.base_version, source="--base-version")
-            _require_increment(version, base)
+            _require_no_decrease(version, base)
         print(version)
         return
     if args.command == "notes":

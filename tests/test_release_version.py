@@ -95,25 +95,36 @@ def test_requires_matching_nonempty_changelog_section(tmp_path: Path, changelog:
     assert "CHANGELOG.md" in result.stderr
 
 
-@pytest.mark.parametrize("base", ["1.0.0", "1.0.1", "2.0.0"])
-def test_requires_strict_version_increment(tmp_path: Path, base: str) -> None:
-    """Unchanged and decreasing versions fail before merge or release."""
+@pytest.mark.parametrize("base", ["1.0.1", "1.1.0", "2.0.0"])
+def test_rejects_version_decrease(tmp_path: Path, base: str) -> None:
+    """A lower version fails before merge, so it can never be published as new."""
     _write_repository(tmp_path)
 
     result = _run(tmp_path, "check", "--base-version", base)
 
     assert result.returncode == 1
-    assert f"must be greater than base version {base}" in result.stderr
+    assert f"must not be lower than base version {base}" in result.stderr
 
 
-def test_accepts_strict_version_increment(tmp_path: Path) -> None:
-    """A greater version with synchronized metadata is accepted."""
+@pytest.mark.parametrize("base", ["1.0.0", "0.9.9", "0.6.2"])
+def test_accepts_unchanged_or_increased_version(tmp_path: Path, base: str) -> None:
+    """An unchanged version is a non-release change; a greater version is release-bearing."""
     _write_repository(tmp_path)
 
-    result = _run(tmp_path, "check", "--base-version", "0.6.2")
+    result = _run(tmp_path, "check", "--base-version", base)
 
-    assert result.returncode == 0
+    assert result.returncode == 0, result.stderr
     assert result.stdout == "1.0.0\n"
+
+
+def test_unchanged_version_still_requires_synchronized_metadata(tmp_path: Path) -> None:
+    """Allowing an unchanged version does not relax the manifest mirror check."""
+    _write_repository(tmp_path, manifest_version="0.6.2")
+
+    result = _run(tmp_path, "check", "--base-version", "1.0.0")
+
+    assert result.returncode == 1
+    assert "does not match .version 1.0.0" in result.stderr
 
 
 def test_sync_copies_version_to_manifest(tmp_path: Path) -> None:

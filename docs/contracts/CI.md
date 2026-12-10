@@ -39,35 +39,38 @@ release publication MAY receive `contents: write` only in their dedicated jobs.
 - [`test_dependency_submission_has_a_separate_trusted_write_boundary`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_dependency_submission_has_a_separate_trusted_write_boundary`
 - [`test_release_reuses_ci_and_writes_only_in_publish_job`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_release_reuses_ci_and_writes_only_in_publish_job`
 
-### `CIR-004` — PR-body automation never executes pull-request code
+### `CIR-004` — PR-body automation writes only for same-repository pull requests
 
-**Contract:** `pr-body.yml` MUST be the sole `pull_request_target` workflow. It MUST execute trusted
-default-branch code, treat bounded head `CHANGELOG.md` content as inert data, recheck update races,
-and MUST NOT check out/execute head code or receive repository-content write permission. The
-generated section MUST join wrapped changelog lines, because GitHub renders single newlines in PR
-bodies as hard breaks.
+**Contract:** No workflow MAY use `pull_request_target`. `pr-body.yml` MUST run on `pull_request`
+only when the head repository is this repository, so the pull-request write token never reaches
+fork code; fork pull-request bodies stay unchanged. It MUST hold only read-only contents and
+pull-request write permission, use no secrets or package installs, build the managed section from
+the exact head's bounded `CHANGELOG.md`, and recheck update races. The generated section MUST join
+wrapped changelog lines, because GitHub renders single newlines in PR bodies as hard breaks.
 
 **Evidence:**
 
-- [`test_pr_body_is_the_only_pull_request_target_write_boundary`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_pr_body_is_the_only_pull_request_target_write_boundary`
-- [`test_workflow_never_checks_out_or_executes_head_code`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_workflow_never_checks_out_or_executes_head_code`
+- [`test_pr_body_is_a_same_repository_metadata_write_boundary`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_pr_body_is_a_same_repository_metadata_write_boundary`
+- [`test_workflow_syncs_only_same_repository_heads_and_rechecks_races`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_workflow_syncs_only_same_repository_heads_and_rechecks_races`
 - [`test_rejects_body_above_github_limit`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_rejects_body_above_github_limit`
 - [`test_joins_wrapped_changelog_lines_for_github`](../../tests/test_pr_body.py) — `tests/test_pr_body.py::test_joins_wrapped_changelog_lines_for_github`
 
 ### `CIR-005` — Release version has one human-maintained owner
 
 **Contract:** `.version` MUST be canonical `X.Y.Z` and is the only human-maintained release version;
-manifest version MUST be its synchronized mirror. A release-bearing candidate MUST have a greater
-version than its exact base and a matching non-empty dated changelog section. A same-version
-workflow-only recovery MAY instead compare against the latest published stable version only while
-that candidate version has no Release, and MUST still be greater than the published version.
+manifest version MUST be its synchronized mirror, and the version MUST have a matching non-empty
+dated changelog section. Every candidate MUST NOT have a lower version than its exact base. An
+unchanged version is a non-release change; a greater version makes the candidate release-bearing.
+The owner decides whether a change is released, so CI MUST NOT require an increase.
 
 **Evidence:**
 
 - [`test_rejects_noncanonical_versions`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_rejects_noncanonical_versions`
 - [`test_requires_manifest_to_match_version`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_requires_manifest_to_match_version`
 - [`test_requires_matching_nonempty_changelog_section`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_requires_matching_nonempty_changelog_section`
-- [`test_requires_strict_version_increment`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_requires_strict_version_increment`
+- [`test_rejects_version_decrease`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_rejects_version_decrease`
+- [`test_accepts_unchanged_or_increased_version`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_accepts_unchanged_or_increased_version`
+- [`test_unchanged_version_still_requires_synchronized_metadata`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_unchanged_version_still_requires_synchronized_metadata`
 - [`test_version_job_compares_exact_base_and_head_through_make`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_version_job_compares_exact_base_and_head_through_make`
 
 ### `CIR-006` — Publication reuses exact gated state and never rewrites conflict

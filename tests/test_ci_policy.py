@@ -214,23 +214,24 @@ def test_dependency_submission_has_a_separate_trusted_write_boundary() -> None:
 
 
 def test_version_job_compares_exact_base_and_head_through_make() -> None:
-    """Version checks permit only recovery of a still-unpublished release train."""
+    """The version job compares only the exact base and head, without Release lookups."""
     ci = _workflow("ci.yml")
-    version = ci.split("\n  version:\n", maxsplit=1)[1]
+    version = ci.split("\n  version:\n", maxsplit=1)[1].split("\n  meta:\n", maxsplit=1)[0]
     assert "github.event.pull_request.base.sha ||" in version
     assert "github.event.before ||" in version
     assert "inputs.base_ref" in version
     assert "github.event.pull_request.head.repo.full_name || github.repository" in version
     assert "github.event.pull_request.head.sha || github.sha" in version
-    assert "github.rest.repos.getReleaseByTag" in version
-    assert "github.rest.repos.getLatestRelease" in version
-    assert 'latestVersion = "0.6.2"' in version
-    assert 'core.setOutput("unpublished_base_version", latestVersion)' in version
-    assert "current_version=\"$(tr -d '\\r\\n' < .version)\"" in version
-    assert '"$current_version" == "$base_version"' in version
-    assert '-n "$UNPUBLISHED_BASE_VERSION"' in version
-    assert "base_version=" in version
+    assert "github-script" not in version
+    assert "github.rest." not in version
+    assert "base_version=\"$(tr -d '\\r\\n' < ../base/.version)\"" in version
     assert 'make version-check VERSION_ARGS="--base-version $base_version"' in version
+
+    job = yaml.safe_load(ci)["jobs"]["version"]
+    assert "permissions" not in job
+    assert [step["name"] for step in job["steps"]][-1] == (
+        "Require synchronized metadata and no version decrease"
+    )
 
 
 def test_release_reuses_ci_and_writes_only_in_publish_job() -> None:
@@ -265,19 +266,20 @@ def test_release_reuses_ci_and_writes_only_in_publish_job() -> None:
     assert release.count("contents: write") == 1
 
 
-def test_pr_body_is_the_only_pull_request_target_write_boundary() -> None:
-    """Untrusted head code cannot execute with the metadata write token."""
+def test_pr_body_is_a_same_repository_metadata_write_boundary() -> None:
+    """No workflow uses pull_request_target; only same-repository heads get the PR write token."""
     combined = "\n".join(
         _workflow(name)
         for name in ("ci.yml", "dependency-submission.yml", "pr-body.yml", "release.yml")
     )
-    pr_body = _workflow("pr-body.yml")
-    assert combined.count("pull_request_target:") == 1
-    assert "pull-requests: write" in pr_body
-    assert "contents: write" not in pr_body
-    assert "github.rest.repos.getContent" in pr_body
-    assert "python .github/scripts/pr_body.py" in pr_body
-    assert "repository: ${{ github.event.pull_request.head.repo" not in pr_body
-    assert "ref: ${{ github.event.pull_request.head.sha }}" not in pr_body
-    assert "pip install" not in pr_body
-    assert "secrets." not in pr_body
+    assert "pull_request_target" not in combined
+
+    pr_body_text = _workflow("pr-body.yml")
+    pr_body = yaml.safe_load(pr_body_text)
+    assert pr_body["permissions"] == {"contents": "read", "pull-requests": "write"}
+    (job,) = pr_body["jobs"].values()
+    assert job["if"] == "github.event.pull_request.head.repo.full_name == github.repository"
+    assert "permissions" not in job
+    assert "contents: write" not in pr_body_text
+    assert "pip install" not in pr_body_text
+    assert "secrets." not in pr_body_text

@@ -14,7 +14,9 @@ moving-channel rules are in
    audit exceptions, and relevant `TODO.md` items. Keep unrelated work out of the refresh.
 2. Confirm the new stable Home Assistant release and the `pytest-homeassistant` test helper that
    Home Assistant publishes with the same version from authoritative metadata. Update only their
-   direct PEP 621 selections, always to the same version. If Python requirements changed, review the
+   direct PEP 621 selections, always to the same version. The helper pins test tools such as
+   `pytest` and `pytest-asyncio` exactly; when the lock reports a conflict with a direct selection,
+   align only that selection to the helper's version. If Python requirements changed, review the
    immutable Python image separately. Do not copy versions into runtime code, tests, or `hacs.json`.
 3. Run `make lock`, review every changed pin/hash, then run `make dev-build` and
    `make freeze-check`.
@@ -39,17 +41,17 @@ moving-channel rules are in
 Treat a reference refresh as maintenance-only when distributed integration/user-facing files, the
 HACS installation floor, and manifest runtime requirements are unchanged. Leave `.version` and its
 manifest mirror unchanged, put notable maintenance notes under `Unreleased`, and require all normal
-gates. For this explicitly reviewed path the owner may bypass the required `meta` check only when
-`Version increment` is the sole blocking job it reports; the existing published Release remains a
-read-only workflow no-op.
+gates, including `meta`: CI accepts an unchanged version under `CIR-005`, and the existing published
+Release remains a read-only workflow no-op.
 
 A new integration release is required when distributed/user-facing integration files, the HACS
 floor, or an integration-owned runtime requirement changes. Move accumulated notes into a matching
 dated version section, increment `.version`, run `make version-sync`, and use the normal trusted
 release workflow.
 
-An incremented but still unpublished release train may retain its version for workflow-only
-recovery. After publication, unchanged-version work returns to the maintenance-only rule above.
+An incremented but still unpublished release train keeps its version for workflow-only recovery;
+the next `master` release workflow run publishes it. After publication, unchanged-version work
+returns to the maintenance-only rule above.
 
 ## Interpretation
 
