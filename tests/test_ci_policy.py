@@ -214,23 +214,24 @@ def test_dependency_submission_has_a_separate_trusted_write_boundary() -> None:
 
 
 def test_version_job_compares_exact_base_and_head_through_make() -> None:
-    """Version checks permit only recovery of a still-unpublished release train."""
+    """The version job compares only the exact base and head, without Release lookups."""
     ci = _workflow("ci.yml")
-    version = ci.split("\n  version:\n", maxsplit=1)[1]
+    version = ci.split("\n  version:\n", maxsplit=1)[1].split("\n  meta:\n", maxsplit=1)[0]
     assert "github.event.pull_request.base.sha ||" in version
     assert "github.event.before ||" in version
     assert "inputs.base_ref" in version
     assert "github.event.pull_request.head.repo.full_name || github.repository" in version
     assert "github.event.pull_request.head.sha || github.sha" in version
-    assert "github.rest.repos.getReleaseByTag" in version
-    assert "github.rest.repos.getLatestRelease" in version
-    assert 'latestVersion = "0.6.2"' in version
-    assert 'core.setOutput("unpublished_base_version", latestVersion)' in version
-    assert "current_version=\"$(tr -d '\\r\\n' < .version)\"" in version
-    assert '"$current_version" == "$base_version"' in version
-    assert '-n "$UNPUBLISHED_BASE_VERSION"' in version
-    assert "base_version=" in version
+    assert "github-script" not in version
+    assert "github.rest." not in version
+    assert "base_version=\"$(tr -d '\\r\\n' < ../base/.version)\"" in version
     assert 'make version-check VERSION_ARGS="--base-version $base_version"' in version
+
+    job = yaml.safe_load(ci)["jobs"]["version"]
+    assert "permissions" not in job
+    assert [step["name"] for step in job["steps"]][-1] == (
+        "Require synchronized metadata and no version decrease"
+    )
 
 
 def test_release_reuses_ci_and_writes_only_in_publish_job() -> None:

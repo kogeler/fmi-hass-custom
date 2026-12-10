@@ -41,17 +41,17 @@ moving-channel rules are in
 Treat a reference refresh as maintenance-only when distributed integration/user-facing files, the
 HACS installation floor, and manifest runtime requirements are unchanged. Leave `.version` and its
 manifest mirror unchanged, put notable maintenance notes under `Unreleased`, and require all normal
-gates. For this explicitly reviewed path the owner may bypass the required `meta` check only when
-`Version increment` is the sole blocking job it reports; the existing published Release remains a
-read-only workflow no-op.
+gates, including `meta`: CI accepts an unchanged version under `CIR-005`, and the existing published
+Release remains a read-only workflow no-op.
 
 A new integration release is required when distributed/user-facing integration files, the HACS
 floor, or an integration-owned runtime requirement changes. Move accumulated notes into a matching
 dated version section, increment `.version`, run `make version-sync`, and use the normal trusted
 release workflow.
 
-An incremented but still unpublished release train may retain its version for workflow-only
-recovery. After publication, unchanged-version work returns to the maintenance-only rule above.
+An incremented but still unpublished release train keeps its version for workflow-only recovery;
+the next `master` release workflow run publishes it. After publication, unchanged-version work
+returns to the maintenance-only rule above.
 
 ## Interpretation
 

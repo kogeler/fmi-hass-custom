@@ -57,17 +57,19 @@ bodies as hard breaks.
 ### `CIR-005` — Release version has one human-maintained owner
 
 **Contract:** `.version` MUST be canonical `X.Y.Z` and is the only human-maintained release version;
-manifest version MUST be its synchronized mirror. A release-bearing candidate MUST have a greater
-version than its exact base and a matching non-empty dated changelog section. A same-version
-workflow-only recovery MAY instead compare against the latest published stable version only while
-that candidate version has no Release, and MUST still be greater than the published version.
+manifest version MUST be its synchronized mirror, and the version MUST have a matching non-empty
+dated changelog section. Every candidate MUST NOT have a lower version than its exact base. An
+unchanged version is a non-release change; a greater version makes the candidate release-bearing.
+The owner decides whether a change is released, so CI MUST NOT require an increase.
 
 **Evidence:**
 
 - [`test_rejects_noncanonical_versions`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_rejects_noncanonical_versions`
 - [`test_requires_manifest_to_match_version`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_requires_manifest_to_match_version`
 - [`test_requires_matching_nonempty_changelog_section`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_requires_matching_nonempty_changelog_section`
-- [`test_requires_strict_version_increment`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_requires_strict_version_increment`
+- [`test_rejects_version_decrease`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_rejects_version_decrease`
+- [`test_accepts_unchanged_or_increased_version`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_accepts_unchanged_or_increased_version`
+- [`test_unchanged_version_still_requires_synchronized_metadata`](../../tests/test_release_version.py) — `tests/test_release_version.py::test_unchanged_version_still_requires_synchronized_metadata`
 - [`test_version_job_compares_exact_base_and_head_through_make`](../../tests/test_ci_policy.py) — `tests/test_ci_policy.py::test_version_job_compares_exact_base_and_head_through_make`
 
 ### `CIR-006` — Publication reuses exact gated state and never rewrites conflict

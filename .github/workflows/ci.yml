@@ -321,7 +321,7 @@ jobs:
         run: make compatibility-prerelease
 
   version:
-    name: Version increment
+    name: Release version
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -349,54 +349,10 @@ jobs:
         working-directory: source
         run: make doctor
 
-      - name: Resolve an unpublished same-version recovery baseline
-        id: release-baseline
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          VERSION_PATH: source/.version
-        with:
-          script: |
-            const fs = await import("node:fs/promises");
-            const version = (await fs.readFile(process.env.VERSION_PATH, "utf8")).trim();
-            if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) {
-              throw new Error(".version is not a stable semantic version");
-            }
-
-            try {
-              await github.rest.repos.getReleaseByTag({
-                ...context.repo,
-                tag: version,
-              });
-              core.setOutput("unpublished_base_version", "");
-              return;
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
-
-            let latestVersion = "0.6.2";
-            try {
-              const latest = await github.rest.repos.getLatestRelease({
-                ...context.repo,
-              });
-              latestVersion = latest.data.tag_name;
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
-            if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(latestVersion)) {
-              throw new Error("latest published release is not a stable semantic version");
-            }
-            core.setOutput("unpublished_base_version", latestVersion);
-
-      - name: Require synchronized version increase
+      - name: Require synchronized metadata and no version decrease
         working-directory: source
-        env:
-          UNPUBLISHED_BASE_VERSION: ${{ steps.release-baseline.outputs.unpublished_base_version }}
         run: |
           base_version="$(tr -d '\r\n' < ../base/.version)"
-          current_version="$(tr -d '\r\n' < .version)"
-          if [[ "$current_version" == "$base_version" && -n "$UNPUBLISHED_BASE_VERSION" ]]; then
-            base_version="$UNPUBLISHED_BASE_VERSION"
-          fi
           make version-check VERSION_ARGS="--base-version $base_version"
 
   # The single required status check; see CIR-010 in docs/contracts/CI.md.

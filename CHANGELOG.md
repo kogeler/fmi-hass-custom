@@ -23,6 +23,10 @@ All notable changes to this project are documented in this file.
   its matching test helper and test tools, and regenerated the hash locks.
 - Restored current pip-tools and pip in the lock resolver now that pip-tools again reads
   PyPI-published digests instead of downloading every distribution file to hash it.
+- CI no longer requires every pull request to increase the integration version. An unchanged
+  version is accepted as a change without a release, and a changed version must still be higher;
+  the manifest and a dated changelog section must match the version either way. Maintenance pull
+  requests therefore pass the required check without a bypass.
 
 ## 1.4.0 - 2026-11-09
 
