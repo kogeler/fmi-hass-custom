@@ -183,6 +183,17 @@ def test_resolver_bootstrap_is_the_only_inline_install_set() -> None:
                 assert "==" not in line, path
 
 
+def test_both_test_images_share_the_node_runtime() -> None:
+    """The dev and resolver images run the same suite, so both inherit Node.js from base."""
+    containerfile = (ROOT / "containers/toolbox/Containerfile").read_text(encoding="utf-8")
+    base_stage = containerfile.split("FROM base AS lock", maxsplit=1)[0]
+    later_stages = containerfile.split("FROM base AS lock", maxsplit=1)[1]
+    assert "apt-get install" in base_stage
+    assert "        nodejs \\\n" in base_stage
+    assert "nodejs" not in later_stages
+    assert "pip install" not in base_stage
+
+
 def test_toolbox_policy_streams_source_and_enforces_confinement() -> None:
     """Project-aware containers never receive the host checkout as a mount."""
     policy = (ROOT / "make/container.mk").read_text(encoding="utf-8")
@@ -258,6 +269,7 @@ def test_make_target_surface_has_no_legacy_or_duplicate_execution_path() -> None
         "compatibility-stable",
         "confinement-test",
         "coverage-report",
+        "dependency-cooldown",
         "dependency-snapshot",
         "dev-build",
         "doctor",
@@ -283,6 +295,7 @@ def test_make_target_surface_has_no_legacy_or_duplicate_execution_path() -> None
         "reference-contracts",
         "refresh-dependencies",
         "release-notes",
+        "release-zip",
         "shellcheck",
         "syntax",
         "test-fast",

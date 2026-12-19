@@ -1,3 +1,15 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "package": "orjson",
+      "version": "3.13.0",
+      "vulnerabilities": [
+        "PYSEC-2026-4403",
+        "PYSEC-2026-4404",
+        "PYSEC-2026-4405",
+        "PYSEC-2026-4406"
+      ],
+      "reason": "Home Assistant 2026.12.2 exact pin redirected to meteorjson; tracked in TODO.md"
+    }
+  ]
 }

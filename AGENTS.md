@@ -24,7 +24,8 @@ correctness, compatibility, testability, migration, security, privacy, or valida
   assertion has a stable ID and links to its automated test evidence.
 - `docs/maintenance/`: rationale, change checklists, runbooks, and external references that link to
   the normative contracts; never duplicate contract assertions or store session reports here.
-- `.github/scripts/` and `.github/workflows/`: tested Python CI helpers and GitHub Actions policy.
+- `.github/scripts/` and `.github/workflows/`: tested Python CI helpers, the tested JavaScript
+  release publication module, and GitHub Actions policy.
 - `containers/toolbox/` and `make/container.mk`: content-addressed rootless Podman environment,
   tar-stream transport, confinement policy, and OCI cache operations.
 - `pyproject.toml` and `tools/lint/pyproject.toml`: the only direct Python dependency manifests;
@@ -90,8 +91,10 @@ artifact rules, then use that target. Read-only host inspection with tools such 
 | Live FMI probes | `make live` |
 | Stable / prerelease drift | `make compatibility-stable` / `make compatibility-prerelease` |
 | Reviewed vulnerability policy / raw inventory | `make audit` / `make audit-raw` |
+| Release-age cooldown and available updates | `make dependency-cooldown` |
 | License inventory | `make licenses` |
 | Build all three Dependency Submission manifests | `make dependency-snapshot` |
+| Build and verify the `fmi.zip` release asset | `make release-zip` |
 | Prove container confinement | `make confinement-test` |
 
 `make compatibility-stable` and `make compatibility-prerelease` are expensive final moving-target
@@ -149,7 +152,10 @@ its Home Assistant test evidence before implementation is considered complete.
 Follow `docs/contracts/DEPENDENCIES.md`, `docs/contracts/COMPATIBILITY_SECURITY.md`, and
 `docs/contracts/CI.md` for normative dependency, support, privacy, workflow, version, and
 publication requirements. Operational procedures are in `docs/maintenance/DEVELOPMENT.md`,
-`DEPENDENCIES.md`, `CI.md`, `HACS_RELEASES.md`, and `HA_RELEASE_MAINTENANCE.md`. Review both
+`DEPENDENCIES.md`, `CI.md`, `HACS_RELEASES.md`, and `HA_RELEASE_MAINTENANCE.md`. On every Home
+Assistant refresh and release, move project-owned tooling to its newest releases that are at least
+ten days old, under the update policy in `docs/maintenance/DEPENDENCIES.md` and `DEP-009`; security
+fixes skip that cooldown, and Home Assistant's own pins follow Home Assistant. Review both
 vulnerability and license results. Never publish manually.
 
 ## Working Protocol
@@ -171,7 +177,9 @@ before continuing the affected work; do not defer that correction to a report or
 Record only notable release-level or unreleased HA-reference maintenance changes in
 `CHANGELOG.md`, classified by effect on an installed integration as defined in
 `docs/maintenance/HACS_RELEASES.md`; keep runtime-affecting changes without a visible UI or feature
-change under `Runtime operation`. New human-authored files use `Copyright (c) 2026 kogeler` and
+change under `Runtime operation`. The changelog is release notes for Home Assistant users, not a
+work log: follow the entry-writing rules in that runbook, state each change once and briefly, and
+reread the section as a user before finishing. New human-authored files use `Copyright (c) 2026 kogeler` and
 `SPDX-License-Identifier: MIT` where comments are supported.
 
 Work is done only when the requested behavior is implemented and documented, relevant offline and

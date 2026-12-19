@@ -20,22 +20,25 @@ SYSTEM_PYTHON ?= python3
 COMPILE := --quiet --strip-extras --allow-unsafe --generate-hashes
 LOCK_UPGRADE ?=
 VERSION_ARGS ?=
+COOLDOWN_DAYS ?= 10
 
 PYTEST_WORKERS ?= auto
 PYTEST_XDIST := -n $(PYTEST_WORKERS) --dist=worksteal
 RUFF_SOURCES := custom_components tests .github/scripts
 PYTHON_SOURCES := custom_components/fmi tests .github/scripts
 SHELL_FILES := containers/toolbox/entrypoint.sh
+JAVASCRIPT_FILES := .github/scripts/release_publication.js tests/helpers/release_publication_harness.js
 COVERAGE_REPORT := coverage-report.md
 COVERAGE_TOTAL := coverage-total.txt
 WARNING_COVERAGE_REPORT := warning-coverage.txt
 DEPENDENCY_SNAPSHOT := dependency-snapshot.json
+RELEASE_ZIP := fmi.zip
 RUFF_OUTPUT_FORMAT ?=
 RUFF_OUTPUT := $(if $(RUFF_OUTPUT_FORMAT),--output-format=$(RUFF_OUTPUT_FORMAT))
 
-HASSFEST_IMAGE := ghcr.io/home-assistant/hassfest@sha256:f9ac52cfe0f7b8770334f191e6713aa9f10f0906a989bd38d75a4933534144c7
+HASSFEST_IMAGE := ghcr.io/home-assistant/hassfest@sha256:21979164a54e845adcc8e9683fa8c58c88e5ded5ea2d9ae47c64e92c8fa041f5
 ACTIONLINT_IMAGE := docker.io/rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-HACS_IMAGE := ghcr.io/hacs/action@sha256:187499a09c5d41f9f0d42ff80d203ed87b974c028290140913b61e005fb0aab2
+HACS_IMAGE := ghcr.io/hacs/action@sha256:cd00fe11ceb74bd469c8511c32d37020c6bb42542d42d37a75be0878c28912a1
 
 include make/container.mk
 
@@ -43,9 +46,9 @@ include make/container.mk
 	format-check lint type-check bandit syntax shellcheck test-fast test-full \
 	test-network-block coverage-report confinement-test version-check version-sync \
 	validate validate-local validate-actions validate-hassfest validate-hacs live \
-	compatibility-stable compatibility-prerelease audit audit-raw licenses outdated \
+	compatibility-stable compatibility-prerelease audit audit-raw dependency-cooldown licenses outdated \
 	validator-image-actionlint validator-image-hassfest validator-image-hacs \
-	validator-images dependency-snapshot release-notes check ci clean
+	validator-images dependency-snapshot release-notes release-zip check ci clean
 
 help:
 	@printf '%s\n' \
@@ -67,9 +70,12 @@ help:
 		'make validator-images' \
 		'                   Pull immutable external validator images' \
 		'make audit         Enforce reviewed dependency vulnerability exceptions' \
+		'make dependency-cooldown' \
+		'                   Check new pins against the release-age cooldown' \
 		'make licenses      Print the installed dependency license inventory' \
 		'make dependency-snapshot' \
 		'                   Build all three GitHub dependency manifests offline' \
+		'make release-zip   Build and verify the reproducible fmi.zip release asset' \
 		'make check         Run the complete local gate set' \
 		'make ci            Run local gates plus the online reviewed audit' \
 		'make clean         Remove generated caches and reports, never tmp/'
@@ -151,7 +157,8 @@ bandit: toolbox-image
 	$(BOX_RUN) python -m bandit -q -c pyproject.toml -r custom_components/fmi
 
 syntax: toolbox-image
-	$(BOX_RUN) sh -ceu 'python -m compileall -q $(PYTHON_SOURCES); bash -n $(SHELL_FILES)'
+	$(BOX_RUN) sh -ceu 'python -m compileall -q $(PYTHON_SOURCES); bash -n $(SHELL_FILES); \
+		for file in $(JAVASCRIPT_FILES); do node --check "$$file"; done'
 
 shellcheck: toolbox-image
 	$(BOX_RUN) shellcheck $(SHELL_FILES)
@@ -325,6 +332,9 @@ audit: toolbox-image
 audit-raw: toolbox-image
 	$(BOX_RUN_ONLINE) python -m pip_audit --local --strict
 
+dependency-cooldown: toolbox-image
+	$(BOX_RUN_ONLINE) python .github/scripts/dependency_cooldown.py --days $(COOLDOWN_DAYS)
+
 licenses: toolbox-image
 	$(BOX_RUN) python -m piplicenses --format=markdown
 
@@ -350,9 +360,19 @@ release-notes: toolbox-image
 				--output .artifacts/release-notes.md' \
 		| tar --extract --file=- --no-same-owner
 
+# The asset Home Assistant Marketplace installs: integration files at the ZIP root.
+release-zip: toolbox-image
+	@mkdir -p $(ARTIFACTS)
+	@$(BOX_ARCHIVE) | $(PODMAN) run $(BOX_CONFINE) \
+		--env BOX_EXPORT=$(RELEASE_ZIP) \
+		--env BOX_EXPORT_ON_SUCCESS=1 $(TOOLBOX_TAG) \
+		python .github/scripts/release_zip.py build --output $(RELEASE_ZIP) \
+		| tar --extract --file=- --directory=$(ARTIFACTS) --no-same-owner
+	@test -s $(ARTIFACTS)/$(RELEASE_ZIP)
+
 check: lint type-check bandit syntax shellcheck test-full \
 	test-network-block version-check confinement-test freeze-check validate \
-	dependency-snapshot
+	dependency-snapshot release-zip
 
 ci: validator-images check audit
 
@@ -366,6 +386,6 @@ clean:
 		$(ARTIFACTS)/coverage.xml $(ARTIFACTS)/coverage.json $(ARTIFACTS)/$(COVERAGE_REPORT) \
 		$(ARTIFACTS)/$(COVERAGE_TOTAL) $(ARTIFACTS)/$(DEPENDENCY_SNAPSHOT) \
 		$(ARTIFACTS)/$(WARNING_COVERAGE_REPORT) \
-		$(ARTIFACTS)/release-notes.md; do \
+		$(ARTIFACTS)/release-notes.md $(ARTIFACTS)/$(RELEASE_ZIP); do \
 		if [[ -f "$$path" ]]; then unlink "$$path"; fi; \
 	done

@@ -4,8 +4,8 @@
 
 This guide applies to the
 [latest published GitHub Release](https://github.com/kogeler/fmi-hass-custom/releases/latest).
-Check that page before installation or upgrade for the current version, release notes, and source
-archives. The minimum Home Assistant version is declared in `hacs.json` within that release.
+Check that page before installation or upgrade for the current version, release notes, and the
+`fmi.zip` package. The minimum Home Assistant version is declared in `hacs.json` within that release.
 Current stable and prerelease compatibility checks detect upcoming changes, but do not promise
 support for every future release. The integration needs internet access to FMI. The Home Assistant
 Marketplace or HACS, whichever your Home Assistant release provides, is recommended but not
@@ -73,11 +73,11 @@ Home Assistant.
 ## Install Manually
 
 1. Open the [latest GitHub Release](https://github.com/kogeler/fmi-hass-custom/releases/latest)
-   and download its **Source code** archive.
+   and download its `fmi.zip` file.
 2. Stop Home Assistant or make sure no integration files are being updated.
-3. Copy the archive's complete `custom_components/fmi/` directory to
-   `<Home Assistant config>/custom_components/fmi/`. The resulting path must contain
-   `manifest.json` directly inside the `fmi` directory.
+3. Extract the contents of `fmi.zip` into `<Home Assistant config>/custom_components/fmi/`. The
+   archive holds the integration files themselves, without folders around them, so
+   `manifest.json` must end up directly inside the `fmi` directory.
 4. Restart Home Assistant.
 5. Add the integration from **Settings > Devices & services** as described above.
 
@@ -91,8 +91,12 @@ Create and download a Home Assistant backup before an upgrade.
 
 - **Marketplace or HACS:** install the offered FMI update from **Settings > Updates**, or use
   **Redownload** on the repository, then restart Home Assistant.
-- **Manual:** replace the complete `custom_components/fmi/` directory with the directory from the
-  new release archive, then restart Home Assistant. Do not remove the integration entry first.
+- **Manual:** empty the `custom_components/fmi/` directory, extract the new release's `fmi.zip`
+  into it, then restart Home Assistant. Do not remove the integration entry first.
+
+Pre-releases named like `X.Y.Z-beta.N` are temporary test builds of pull requests and are removed
+once the pull request closes. Home Assistant offers them only if you enabled beta versions for FMI
+Weather; leave that off unless you are helping to test a change.
 
 Upgrading from the legacy integration line migrates config and registry identity in place. Existing
 customized IDs remain usable; the exact compatibility guarantees and conservative rename boundary

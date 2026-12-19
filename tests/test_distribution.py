@@ -53,6 +53,9 @@ def test_hacs_repository_metadata_and_brand() -> None:
 
     manifest = json.loads((INTEGRATION / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["categories"] == ["weather_alerts.forecasts"]
+    # Marketplace installs, and counts downloads of, the release asset hacs.json names.
+    assert hacs["zip_release"] is True
+    assert hacs["filename"] == f"{manifest['domain']}.zip"
 
     icon_path = INTEGRATION / "brand" / "icon.png"
     with Image.open(icon_path) as icon:

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -30,6 +31,7 @@ def test_workflow_set_is_minimal_event_driven_and_fully_pinned() -> None:
         "dependency-submission.yml",
         "pr-body.yml",
         "release.yml",
+        "test-build.yml",
     ]
     for path in workflows:
         content = path.read_text(encoding="utf-8")
@@ -237,19 +239,14 @@ def test_version_job_compares_exact_base_and_head_through_make() -> None:
 def test_release_reuses_ci_and_writes_only_in_publish_job() -> None:
     """A new release publishes only after the exact pushed workflow gate succeeds."""
     release = _workflow("release.yml")
+    jobs = yaml.safe_load(release)["jobs"]
     state = release.split("\n  release-state:\n", maxsplit=1)[1].split("\n  ci:\n", maxsplit=1)[0]
-    for proof in (
-        "github.rest.repos.getContent",
-        'path: ".version"',
-        "ref: context.sha",
-        "github.rest.repos.getReleaseByTag",
-        "github.rest.git.getRef",
-        "tag.data.object.type",
-        "tag.data.object.sha !== existing.data.target_commitish",
-        'core.setOutput("release_required", "false")',
-        'core.setOutput("release_required", "true")',
-    ):
-        assert proof in state
+    assert "permissions" not in jobs["release-state"]
+    assert "ref: ${{ github.sha }}" in state
+    assert "sparse-checkout: .github/scripts" in state
+    assert 'require("./.github/scripts/release_publication.js")' in state
+    assert "publication.releaseRequired(" in state
+    assert 'core.setOutput("release_required", String(required))' in state
 
     ci_gate = release.split("\n  ci:\n", maxsplit=1)[1].split("\n  publish:\n", maxsplit=1)[0]
     assert "uses: ./.github/workflows/ci.yml" in ci_gate
@@ -266,12 +263,93 @@ def test_release_reuses_ci_and_writes_only_in_publish_job() -> None:
     assert release.count("contents: write") == 1
 
 
+def test_release_publishes_the_built_asset_through_the_shared_module() -> None:
+    """Publish builds the hacs.json-named asset and hands it to the tested module."""
+    release = _workflow("release.yml")
+    hacs_filename = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["filename"]
+
+    publish_job = yaml.safe_load(release)["jobs"]["publish"]
+    steps = {step["name"]: step for step in publish_job["steps"]}
+    names = list(steps)
+    assert names.index("Generate release notes in the toolbox") < names.index(
+        "Publish the release with its asset"
+    )
+    assert names.index("Build the release asset in the toolbox") < names.index(
+        "Publish the release with its asset"
+    )
+    assert steps["Build the release asset in the toolbox"]["run"] == "make release-zip"
+    publish = steps["Publish the release with its asset"]
+    assert publish["env"] == {
+        "ARTIFACTS_PATH": ".artifacts",
+        "EXPECTED_REPOSITORY": "kogeler/fmi-hass-custom",
+        "HACS_PATH": "hacs.json",
+        "RELEASE_NOTES_PATH": ".artifacts/release-notes.md",
+        "TARGET_SHA": "${{ github.sha }}",
+        "VERSION_PATH": ".version",
+    }
+    assert 'require("./.github/scripts/release_publication.js")' in publish["with"]["script"]
+    assert "publication.publishStable({ github, context, core })" in publish["with"]["script"]
+
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    check = makefile.split("\ncheck:", maxsplit=1)[1].split("\n\n", maxsplit=1)[0]
+    assert "release-zip" in check
+    assert f"RELEASE_ZIP := {hacs_filename}" in makefile
+    assert "node --check" in makefile
+
+
+def test_test_build_publishes_only_for_same_repository_version_raises() -> None:
+    """Pull-request test builds are a separate, same-repository write boundary."""
+    text = _workflow("test-build.yml")
+    workflow = yaml.safe_load(text)
+    assert set(workflow[True]) == {"pull_request"}
+    assert workflow[True]["pull_request"]["types"] == [
+        "opened",
+        "reopened",
+        "synchronize",
+        "closed",
+    ]
+    assert workflow["permissions"] == {"contents": "read"}
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    assert "github.event.pull_request.number" in workflow["concurrency"]["group"]
+
+    (job,) = workflow["jobs"].values()
+    assert job["if"] == "github.event.pull_request.head.repo.full_name == github.repository"
+    assert job["permissions"] == {"contents": "write", "pull-requests": "read"}
+    steps = {step["name"]: step for step in job["steps"]}
+    assert steps["Check out pull request head"]["with"]["ref"] == (
+        "${{ github.event.pull_request.head.sha }}"
+    )
+    assert steps["Check out base version"]["with"]["ref"] == (
+        "${{ github.event.pull_request.base.sha }}"
+    )
+
+    decide = steps["Decide whether the head raises the version"]["run"]
+    assert 'if [[ "$EVENT_ACTION" == closed ]]' in decide
+    assert 'if [[ "$head_version" != "$base_version" ]]' in decide
+    build = steps["Check the version, run offline tests, and build the asset"]
+    assert build["if"] == "steps.decide.outputs.build == 'true'"
+    assert build["run"].split("\n")[:3] == [
+        'make version-check VERSION_ARGS="--base-version $BASE_VERSION"',
+        "make test-fast",
+        "make release-zip",
+    ]
+    assert "${{" not in build["run"]
+
+    publish = steps["Publish the test build"]
+    assert publish["if"] == "steps.decide.outputs.build == 'true'"
+    assert "publication.publishTestBuild({ github, context, core })" in publish["with"]["script"]
+    remove = steps["Remove the test builds of this pull request"]
+    assert remove["if"] == "steps.decide.outputs.build != 'true'"
+    assert (
+        "publication.removePullTestBuilds({ github, context, core })" in (remove["with"]["script"])
+    )
+    assert "secrets." not in text
+    assert "actions/cache@" not in text
+
+
 def test_pr_body_is_a_same_repository_metadata_write_boundary() -> None:
     """No workflow uses pull_request_target; only same-repository heads get the PR write token."""
-    combined = "\n".join(
-        _workflow(name)
-        for name in ("ci.yml", "dependency-submission.yml", "pr-body.yml", "release.yml")
-    )
+    combined = "\n".join(_workflow(path.name) for path in sorted(WORKFLOWS.glob("*.yml")))
     assert "pull_request_target" not in combined
 
     pr_body_text = _workflow("pr-body.yml")
