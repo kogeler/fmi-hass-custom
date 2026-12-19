@@ -8,42 +8,24 @@ All notable changes to this project are documented in this file.
 
 ### Runtime operation
 
-- Verified the integration on Home Assistant 2026.12. No runtime code change was required, and the
-  minimum supported Home Assistant release is unchanged.
+- Verified on Home Assistant 2026.12 without code changes; the minimum Home Assistant version is
+  unchanged.
 
 ### Security
 
-- Updated filelock in the hash locks to a release that fixes newly published vulnerabilities, and
-  the lock resolver no longer runs a pip release with a known vulnerability. This affects only the
-  development and test environment; the integration does not use either package.
-- The development and test audit accepts four newly published orjson advisories only for the exact
-  orjson release that Home Assistant pins and redirects to its patched replacement. No fixed orjson
-  release exists yet. This affects only the development and test environment; the integration does
-  not use orjson.
+- Development environment only: updated filelock and pip to fixed releases, and accepted four orjson
+  advisories that Home Assistant itself mitigates. The installed integration is not affected.
 
 ### Development and maintenance
 
-- Updated the reproducible development and test reference to the latest stable Home Assistant with
-  its matching test helper and test tools, and regenerated the hash locks.
-- Restored current pip-tools and pip in the lock resolver now that pip-tools again reads
-  PyPI-published digests instead of downloading every distribution file to hash it.
-- CI no longer requires every pull request to increase the integration version. An unchanged
-  version is accepted as a change without a release, and a changed version must still be higher;
-  the manifest and a dated changelog section must match the version either way. Maintenance pull
-  requests therefore pass the required check without a bypass.
-- Pull-request descriptions are generated from this changelog again. GitHub now blocks the
-  privileged pull-request trigger in public repositories by default, so the description update runs
-  on the ordinary pull-request event, only for branches of this repository. Descriptions of pull
-  requests from forks are no longer updated.
-- Each release now includes an `fmi.zip` package that Home Assistant Marketplace and HACS install,
-  so Marketplace shows a download count for FMI Weather. The installed integration files are
-  unchanged, and manual installation now extracts that package.
-- Pull requests that raise the version publish a temporary `X.Y.Z-beta.N` pre-release for testing
-  on Home Assistant, removed when the pull request closes. Home Assistant offers these test builds
+- Releases now include an `fmi.zip` package, so the Marketplace shows a download count; manual
+  installation extracts that package. The installed files are unchanged.
+- Release pull requests publish temporary `X.Y.Z-beta.N` test builds, offered by Home Assistant
   only if you enabled beta versions for FMI Weather.
+- Updated the development reference to the latest Home Assistant and refreshed CI tooling.
+- CI accepts pull requests that keep the version and fills pull request descriptions from this
+  changelog.
 - Added a weather warnings screenshot to the README.
-- Updated the CI actions, the validator and base images, and the resolver bootstrap packages to
-  their latest releases.
 
 ## 1.4.0 - 2026-11-09
 

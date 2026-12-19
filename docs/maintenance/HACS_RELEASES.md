@@ -74,6 +74,29 @@ entries, in this order:
   type-only changes with no effect on a running installation, including shipped files whose
   runtime behavior is unchanged.
 
+## Writing Changelog Entries
+
+The changelog is written for a person reading the release notes in the Marketplace, HACS, or on
+GitHub, who should understand within seconds what changed for them. Maintainers and agents get the
+details from the Git history, contracts, and maintenance documentation, so the changelog does not
+repeat them.
+
+- State each change once, in the class of its main effect. Do not describe the same update again in
+  another class; for example, a Home Assistant reference update is either verified runtime
+  compatibility or development maintenance, not both.
+- Keep an entry to one line where possible and never longer than two. Lead with what changed and,
+  when it matters, what it means for the reader.
+- Leave out mechanisms, reasons, internal history, and names of workflows, jobs, files, or tools,
+  unless the reader needs one to act. Phrases such as "again", "now that", or "instead of" usually
+  mark detail that belongs in the Git history.
+- Merge related maintenance into one entry, such as all dependency, image, and action updates, and
+  do not list their versions.
+- Keep every fact the reader needs: anything they must do, may notice, or may be offered, and
+  whether the installed integration or only the development environment is affected.
+- Describe a feature that ships for the first time in one entry saying what was added.
+- Before finishing, reread the section as that reader. Shorten or merge any entry that needs more
+  than a quick read to tell what changed for them.
+
 ## Remote Repository Settings
 
 The owner reviews remote settings before release because they are not stored in the checkout:

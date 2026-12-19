@@ -173,7 +173,9 @@ before continuing the affected work; do not defer that correction to a report or
 Record only notable release-level or unreleased HA-reference maintenance changes in
 `CHANGELOG.md`, classified by effect on an installed integration as defined in
 `docs/maintenance/HACS_RELEASES.md`; keep runtime-affecting changes without a visible UI or feature
-change under `Runtime operation`. New human-authored files use `Copyright (c) 2026 kogeler` and
+change under `Runtime operation`. The changelog is release notes for Home Assistant users, not a
+work log: follow the entry-writing rules in that runbook, state each change once and briefly, and
+reread the section as a user before finishing. New human-authored files use `Copyright (c) 2026 kogeler` and
 `SPDX-License-Identifier: MIT` where comments are supported.
 
 Work is done only when the requested behavior is implemented and documented, relevant offline and
