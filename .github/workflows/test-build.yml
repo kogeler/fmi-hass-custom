@@ -1,0 +1,127 @@
+# Copyright (c) 2026 kogeler. SPDX-License-Identifier: MIT.
+
+name: PR test build
+
+on:
+  pull_request:
+    branches:
+      - master
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - closed
+
+# Test-build boundary for same-repository pull requests; see CIR-012 in docs/contracts/CI.md.
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-test-build-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  test-build:
+    name: Publish or remove the test build
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Check out pull request head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: source
+          persist-credentials: false
+
+      - name: Check out base version
+        if: github.event.action != 'closed'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Decide whether the head raises the version
+        id: decide
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+        run: |
+          if [[ "$EVENT_ACTION" == closed ]]; then
+            printf 'build=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          head_version="$(tr -d '\r\n' < source/.version)"
+          base_version="$(tr -d '\r\n' < base/.version)"
+          pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$head_version" =~ $pattern || ! "$base_version" =~ $pattern ]]; then
+            printf 'Both versions must be stable X.Y.Z values\n' >&2
+            exit 1
+          fi
+          build=false
+          if [[ "$head_version" != "$base_version" ]]; then
+            build=true
+          fi
+          printf 'build=%s\nbase_version=%s\n' "$build" "$base_version" >> "$GITHUB_OUTPUT"
+
+      - name: Verify rootless Podman
+        if: steps.decide.outputs.build == 'true'
+        working-directory: source
+        run: make doctor
+
+      - name: Resolve image cache keys
+        if: steps.decide.outputs.build == 'true'
+        id: images
+        working-directory: source
+        run: make image-key >> "$GITHUB_OUTPUT"
+
+      - name: Restore toolbox image
+        if: steps.decide.outputs.build == 'true'
+        id: toolbox-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: source/.artifacts/images/toolbox.tar
+          key: podman-${{ runner.os }}-${{ runner.arch }}-toolbox-${{ steps.images.outputs.toolbox }}
+
+      - name: Load cached toolbox image
+        if: >-
+          steps.decide.outputs.build == 'true' &&
+          steps.toolbox-cache.outputs.cache-hit == 'true'
+        working-directory: source
+        run: make image-load-toolbox
+
+      - name: Check the version, run offline tests, and build the asset
+        if: steps.decide.outputs.build == 'true'
+        working-directory: source
+        env:
+          BASE_VERSION: ${{ steps.decide.outputs.base_version }}
+        run: |
+          make version-check VERSION_ARGS="--base-version $BASE_VERSION"
+          make test-fast
+          make release-zip
+
+      - name: Publish the test build
+        if: steps.decide.outputs.build == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ARTIFACTS_PATH: source/.artifacts
+          EXPECTED_REPOSITORY: kogeler/fmi-hass-custom
+          HACS_PATH: source/hacs.json
+          VERSION_PATH: source/.version
+        with:
+          script: |
+            const publication = require("./source/.github/scripts/release_publication.js");
+            await publication.publishTestBuild({ github, context, core });
+
+      - name: Remove the test builds of this pull request
+        if: steps.decide.outputs.build != 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EXPECTED_REPOSITORY: kogeler/fmi-hass-custom
+        with:
+          script: |
+            const publication = require("./source/.github/scripts/release_publication.js");
+            await publication.removePullTestBuilds({ github, context, core });

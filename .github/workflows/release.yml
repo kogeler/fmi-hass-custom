@@ -22,79 +22,27 @@ jobs:
     outputs:
       release_required: ${{ steps.check.outputs.release_required }}
     steps:
-      - name: Check whether the current version is already published
+      - name: Check out the publication module
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Check whether the current version is completely published
         id: check
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           EXPECTED_REPOSITORY: kogeler/fmi-hass-custom
         with:
           script: |
-            const repository = `${context.repo.owner}/${context.repo.repo}`;
-            if (repository !== process.env.EXPECTED_REPOSITORY) {
-              throw new Error(`Refusing to inspect unexpected repository ${repository}`);
-            }
-
-            const versionFile = await github.rest.repos.getContent({
-              ...context.repo,
-              path: ".version",
-              ref: context.sha,
+            const publication = require("./.github/scripts/release_publication.js");
+            const required = await publication.releaseRequired({
+              github,
+              context,
+              core,
+              expectedRepository: process.env.EXPECTED_REPOSITORY,
             });
-            if (
-              Array.isArray(versionFile.data) ||
-              versionFile.data.type !== "file" ||
-              versionFile.data.encoding !== "base64"
-            ) {
-              throw new Error(".version is not a base64-encoded repository file");
-            }
-            const version = Buffer.from(
-              versionFile.data.content.replace(/\n/g, ""),
-              "base64",
-            ).toString("utf8").trim();
-            if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)) {
-              throw new Error(".version is not a stable semantic version");
-            }
-
-            let existing;
-            try {
-              existing = await github.rest.repos.getReleaseByTag({
-                ...context.repo,
-                tag: version,
-              });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              core.notice(`No published release exists for ${version}; running release gates`);
-              core.setOutput("release_required", "true");
-              return;
-            }
-            if (
-              existing.data.tag_name !== version ||
-              existing.data.name !== version ||
-              existing.data.draft ||
-              existing.data.prerelease
-            ) {
-              throw new Error(`Existing release ${version} is not a published stable release`);
-            }
-
-            let tag;
-            try {
-              tag = await github.rest.git.getRef({
-                ...context.repo,
-                ref: `tags/${version}`,
-              });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-              throw new Error(`Published release ${version} has no matching Git tag`);
-            }
-            if (
-              tag.data.ref !== `refs/tags/${version}` ||
-              tag.data.object.type !== "commit" ||
-              tag.data.object.sha !== existing.data.target_commitish
-            ) {
-              throw new Error(`Published release ${version} has a conflicting Git tag or target`);
-            }
-
-            core.notice(`Release ${existing.data.html_url} already exists; skipping release gates`);
-            core.setOutput("release_required", "false");
+            core.setOutput("release_required", String(required));
 
   ci:
     name: CI gate
@@ -138,67 +86,18 @@ jobs:
         run: make image-load-toolbox
       - name: Generate release notes in the toolbox
         run: make release-notes
-      - name: Create exact-version tag and release
+      - name: Build the release asset in the toolbox
+        run: make release-zip
+      - name: Publish the release with its asset
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          ARTIFACTS_PATH: .artifacts
           EXPECTED_REPOSITORY: kogeler/fmi-hass-custom
+          HACS_PATH: hacs.json
           RELEASE_NOTES_PATH: .artifacts/release-notes.md
           TARGET_SHA: ${{ github.sha }}
           VERSION_PATH: .version
         with:
           script: |
-            const fs = await import("node:fs/promises");
-            const repository = `${context.repo.owner}/${context.repo.repo}`;
-            if (repository !== process.env.EXPECTED_REPOSITORY) {
-              throw new Error(`Refusing to publish unexpected repository ${repository}`);
-            }
-            const version = (await fs.readFile(process.env.VERSION_PATH, "utf8")).trim();
-            const body = await fs.readFile(process.env.RELEASE_NOTES_PATH, "utf8");
-            const target = process.env.TARGET_SHA;
-
-            let tag;
-            try {
-              tag = await github.rest.git.getRef({
-                ...context.repo,
-                ref: `tags/${version}`,
-              });
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
-            if (tag && tag.data.object.sha !== target) {
-              throw new Error(`Tag ${version} already points to another object`);
-            }
-
-            try {
-              const existing = await github.rest.repos.getReleaseByTag({
-                ...context.repo,
-                tag: version,
-              });
-              if (!tag || tag.data.object.sha !== target) {
-                throw new Error(`Release ${version} is not attached to ${target}`);
-              }
-              if (
-                existing.data.name !== version ||
-                existing.data.body !== body ||
-                existing.data.target_commitish !== target ||
-                existing.data.draft ||
-                existing.data.prerelease
-              ) {
-                throw new Error(`Release ${version} metadata does not match this build`);
-              }
-              core.notice(`Release ${existing.data.html_url} already matches this commit`);
-              return;
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
-
-            const created = await github.rest.repos.createRelease({
-              ...context.repo,
-              tag_name: version,
-              target_commitish: target,
-              name: version,
-              body,
-              draft: false,
-              prerelease: false,
-            });
-            core.notice(`Published ${created.data.html_url}`);
+            const publication = require("./.github/scripts/release_publication.js");
+            await publication.publishStable({ github, context, core });

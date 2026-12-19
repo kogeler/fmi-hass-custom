@@ -34,11 +34,14 @@ development, and Ruff audiences. They MUST NOT be hand-edited or replaced by `.i
 
 **Contract:** The toolbox resolver stage MAY contain only the exact wheel-only bootstrap required
 to generate its locks. The dev image MUST install the hashed dev lock and run `pip check`; no other
-container/workflow/script MAY introduce an inline Python install set.
+container/workflow/script MAY introduce an inline Python install set. The shared base stage MAY
+add only the distribution Node.js runtime the offline suite needs, so the dev image and the
+resolver image that runs the moving compatibility suite execute the same tests.
 
 **Evidence:**
 
 - [`test_resolver_bootstrap_is_the_only_inline_install_set`](../../tests/test_dependency_policy.py) — `tests/test_dependency_policy.py::test_resolver_bootstrap_is_the_only_inline_install_set`
+- [`test_both_test_images_share_the_node_runtime`](../../tests/test_dependency_policy.py) — `tests/test_dependency_policy.py::test_both_test_images_share_the_node_runtime`
 
 ### `DEP-004` — Project tooling runs only through confined Make targets
 
@@ -69,11 +72,13 @@ separate containers and artifact writers do not race.
 
 **Contract:** Reviewed audit MUST accept only exact package/version/advisory tuples. A new finding,
 stale exception, or exception for another version MUST fail; the integration-owned runtime closure
-MUST NOT gain an accepted exception silently.
+MUST NOT gain an accepted exception silently. An exception justified by an upstream mitigation
+MUST have a test that fails once that mitigation no longer applies.
 
 **Evidence:**
 
 - [`test_accepts_only_exact_reviewed_findings`](../../tests/test_dependency_audit.py) — `tests/test_dependency_audit.py::test_accepts_only_exact_reviewed_findings`
+- [`test_accepted_orjson_findings_rely_on_the_meteorjson_redirect`](../../tests/test_dependency_audit.py) — `tests/test_dependency_audit.py::test_accepted_orjson_findings_rely_on_the_meteorjson_redirect`
 - [`test_rejects_unexpected_vulnerability`](../../tests/test_dependency_audit.py) — `tests/test_dependency_audit.py::test_rejects_unexpected_vulnerability`
 - [`test_rejects_stale_exception`](../../tests/test_dependency_audit.py) — `tests/test_dependency_audit.py::test_rejects_stale_exception`
 - [`test_rejects_exception_for_another_package_version`](../../tests/test_dependency_audit.py) — `tests/test_dependency_audit.py::test_rejects_exception_for_another_package_version`

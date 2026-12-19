@@ -4,7 +4,7 @@
 
 Normative HACS layout, release version, metadata synchronization, workflow gate, and publication
 requirements are owned by [the CI and release contract](../contracts/CI.md), especially `CIR-005`,
-`CIR-006`, and `CIR-008`.
+`CIR-006`, `CIR-008`, `CIR-011`, and `CIR-012`.
 
 ## Release Preparation
 
@@ -19,15 +19,17 @@ requirements are owned by [the CI and release contract](../contracts/CI.md), esp
 6. Do not create a tag or Release manually. Verify the trusted direct-`master` workflow and its
    exact resulting publication.
 
-## Testing An Unreleased Commit On Home Assistant
+## Testing A Release Pull Request On Home Assistant
 
-A pushed pull-request head can be tried on a real Home Assistant instance before release without
-copying files or publishing a pre-release. This is manual acceptance only; it does not replace any
-repository gate.
+Since releases install from the `fmi.zip` asset, Marketplace and HACS can install only versions
+that have a published Release; a commit SHA no longer works. A pull request that raises `.version`
+therefore gets a temporary test-build pre-release from the **PR test build** workflow (`CIR-012`).
+This is manual acceptance only; it does not replace any repository gate. A pull request that keeps
+the version gets no test build.
 
-1. Push the commit and let its CI finish. Take the full 40-character head SHA, for example from
-   `gh pr view <number> --json headRefOid`. A local-only commit cannot be installed, and a branch
-   name keeps moving, so use the SHA.
+1. Push the release branch from this repository and wait for the **PR test build** workflow. Its
+   run summary names the test-build tag, `X.Y.Z-beta.<run number>`, and shows the action to use.
+   Every push replaces the previous test build of the pull request.
 2. Create and download a Home Assistant backup.
 3. In **Developer tools > Actions**, switch to YAML mode and perform:
 
@@ -36,16 +38,22 @@ repository gate.
    target:
      entity_id: update.fmi_update
    data:
-     version: <full head SHA>
+     version: <test-build tag>
    ```
 
    Use the FMI update entity of the installation if its ID differs.
 4. Restart Home Assistant and confirm that `custom_components/fmi/manifest.json` contains the
-   candidate `.version`. While testing, do not accept an offered update back to the published
-   release.
-5. Return with the same action and `version: <latest release tag>`, then restart. If the candidate
-   migrated config-entry or registry state, restore the backup instead of downgrading. Entities
-   that only the candidate created remain in the registry as unavailable and can be removed.
+   candidate `.version`.
+5. Return with the same action and `version: <latest release tag>`, then restart, or wait for the
+   merge: the stable release of the same version is offered as an update over its test build. If
+   the candidate migrated config-entry or registry state, restore the backup instead of
+   downgrading. Entities that only the candidate created remain in the registry as unavailable
+   and can be removed.
+
+Test builds are public pre-releases. Home Assistant offers them only to installations that enabled
+beta versions for FMI Weather, and GitHub notifies repository watchers who subscribed to releases.
+Closing the pull request removes its test builds and their tags. If that cleanup fails, rerun the
+failed job; the stable release also removes leftover test builds of its version.
 
 ## Changelog Classes
 
@@ -73,12 +81,27 @@ The owner reviews remote settings before release because they are not stored in 
 - repository remains public with issues enabled and appropriate Home Assistant/HACS topics;
 - `master` protection uses the required checks from `CI.md`;
 - Actions default token remains read-only;
-- only the dedicated dependency-submission and final release jobs receive contents-write;
+- only the dedicated dependency-submission, final release, and PR test-build jobs receive
+  contents-write;
+- if immutable releases are enabled, they remain compatible because assets are attached to the
+  draft before it is published;
 - the separately visible HACS job validates the exact head repository/ref.
 
 A release-branch push cannot publish. HACS, and the Marketplace that replaces it in Home Assistant
 2026.11 and newer, consume the latest published GitHub Release/tag rather than treating the moving
 hidden default branch as an ordinary downloadable version. Both read the same `hacs.json`.
+
+Each Release carries the `fmi.zip` asset defined by `CIR-011`, and `hacs.json` names it, so HACS and
+Marketplace install that asset and Marketplace shows its GitHub download count. Both read
+`hacs.json` from the tag being installed, so Releases published before the asset existed keep
+installing from their tagged tree and need no backfill.
+
+After a release, confirm that the Release is published with `fmi.zip` attached and that the publish
+log names the asset digest. If the publish job failed, the Release is still an unpublished draft:
+rerun the failed jobs, and the workflow reuses and repairs that draft. Never upload, replace, or
+delete an asset by hand. If the release state reports a published Release without its asset, which
+only happens after a manual change, delete that Release and its tag, then rerun the workflow so it
+publishes the version again through the normal gates.
 
 ## References
 
@@ -87,4 +110,5 @@ hidden default branch as an ordinary downloadable version. Both read the same `h
 - [HACS integration layout and releases](https://www.hacs.xyz/docs/publish/integration/)
 - [Home Assistant custom integration layout](https://developers.home-assistant.io/docs/creating_integration_file_structure/)
 - [GitHub release API](https://docs.github.com/en/rest/releases/releases#create-a-release)
+- [GitHub release asset API](https://docs.github.com/en/rest/releases/assets#upload-a-release-asset)
 - [GitHub workflow-token behavior](https://docs.github.com/en/actions/concepts/security/github_token)

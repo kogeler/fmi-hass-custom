@@ -20,14 +20,18 @@ For a release PR and its `master` push:
 5. Confirm Dependency Submission accepted all three source locks and their runtime/development
    scopes appear in Dependency graph.
 6. Confirm Release reused read-only CI before publish and did not submit a duplicate snapshot.
-7. Confirm tag, Release name/target/notes, `.version`, manifest mirror, and changelog agree.
-8. Confirm pip and GitHub-Actions Dependabot entries recognize their owned manifests.
+7. Confirm tag, Release name/target/notes, `.version`, manifest mirror, and changelog agree, and
+   that the published Release carries `fmi.zip`.
+8. Confirm the PR test build published one pre-release for the release PR head, and that merging
+   removed it and its tag.
+9. Confirm pip and GitHub-Actions Dependabot entries recognize their owned manifests.
 
 ## Recommended `master` Protection
 
 Require only the `meta` check from the GitHub Actions app, as defined by `CIR-010`. Renaming,
 adding, or removing other CI jobs then needs no ruleset change; add a new job to the `needs` list of
-`meta` instead. Do not require direct-master dependency submission or the PR-body metadata job.
+`meta` instead. Do not require direct-master dependency submission, the PR-body metadata job, or the
+PR test build.
 Keep pull requests, resolved conversations, blocked force pushes/deletions, signed commits, and the
 read-only default Actions token enabled.
 

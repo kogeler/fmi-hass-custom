@@ -32,14 +32,26 @@ It is not bundled with Home Assistant Core and does not claim an official Core q
 
 ## Screenshots
 
-<p>
-  <img src="docs/images/sensors.png" width="320" alt="The FMI location device in Home Assistant with its weather entity and sensors: pressure, best time of day, cloud cover, condition, dew point, feels-like temperature, humidity, place, precipitation and thunderstorm probability, rain, sea level, temperature, and wind">
-  <img src="docs/images/detailed-forecast-card.png" width="400" alt="Current conditions with feels-like temperature, rain and thunder probability, a five-day daily forecast, and an hourly forecast with precipitation probability and apparent temperature">
-</p>
+<table>
+  <tr>
+    <td rowspan="2" valign="top">
+      <img src="docs/images/sensors.png" width="400" alt="The FMI location device in Home Assistant with its weather entity and sensors: pressure, best time of day, cloud cover, condition, dew point, feels-like temperature, humidity, place, precipitation and thunderstorm probability, rain, sea level, temperature, and wind">
+    </td>
+    <td valign="top">
+      <img src="docs/images/detailed-forecast-card.png" width="370" alt="Current conditions with feels-like temperature, rain and thunder probability, a five-day daily forecast, and an hourly forecast with precipitation probability and apparent temperature">
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/images/weather-warnings.png" width="370" alt="A Markdown card listing an active orange traffic weather warning and two upcoming orange and yellow traffic weather warnings with their areas, times, and original FMI message text">
+    </td>
+  </tr>
+</table>
 
-The location's sensors (left) and its forecast in the optional
-[Detailed Weather Forecast Card](docs/USER_GUIDE.md#more-detailed-weather-card-optional) (right),
-which is maintained separately from this integration.
+The location's sensors (left), its forecast (top right) in the optional
+[Detailed Weather Forecast Card](docs/USER_GUIDE.md#more-detailed-weather-card-optional), which is
+maintained separately from this integration, and its official weather warnings (bottom right) in
+the standard Markdown card from the [user guide](docs/USER_GUIDE.md#official-weather-warnings).
 
 ## Official Weather Warnings
 

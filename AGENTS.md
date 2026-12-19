@@ -24,7 +24,8 @@ correctness, compatibility, testability, migration, security, privacy, or valida
   assertion has a stable ID and links to its automated test evidence.
 - `docs/maintenance/`: rationale, change checklists, runbooks, and external references that link to
   the normative contracts; never duplicate contract assertions or store session reports here.
-- `.github/scripts/` and `.github/workflows/`: tested Python CI helpers and GitHub Actions policy.
+- `.github/scripts/` and `.github/workflows/`: tested Python CI helpers, the tested JavaScript
+  release publication module, and GitHub Actions policy.
 - `containers/toolbox/` and `make/container.mk`: content-addressed rootless Podman environment,
   tar-stream transport, confinement policy, and OCI cache operations.
 - `pyproject.toml` and `tools/lint/pyproject.toml`: the only direct Python dependency manifests;
@@ -92,6 +93,7 @@ artifact rules, then use that target. Read-only host inspection with tools such 
 | Reviewed vulnerability policy / raw inventory | `make audit` / `make audit-raw` |
 | License inventory | `make licenses` |
 | Build all three Dependency Submission manifests | `make dependency-snapshot` |
+| Build and verify the `fmi.zip` release asset | `make release-zip` |
 | Prove container confinement | `make confinement-test` |
 
 `make compatibility-stable` and `make compatibility-prerelease` are expensive final moving-target

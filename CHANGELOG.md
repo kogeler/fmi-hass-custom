@@ -4,7 +4,7 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## 1.4.1 - 2026-12-19
 
 ### Runtime operation
 
@@ -16,6 +16,10 @@ All notable changes to this project are documented in this file.
 - Updated filelock in the hash locks to a release that fixes newly published vulnerabilities, and
   the lock resolver no longer runs a pip release with a known vulnerability. This affects only the
   development and test environment; the integration does not use either package.
+- The development and test audit accepts four newly published orjson advisories only for the exact
+  orjson release that Home Assistant pins and redirects to its patched replacement. No fixed orjson
+  release exists yet. This affects only the development and test environment; the integration does
+  not use orjson.
 
 ### Development and maintenance
 
@@ -31,6 +35,15 @@ All notable changes to this project are documented in this file.
   privileged pull-request trigger in public repositories by default, so the description update runs
   on the ordinary pull-request event, only for branches of this repository. Descriptions of pull
   requests from forks are no longer updated.
+- Each release now includes an `fmi.zip` package that Home Assistant Marketplace and HACS install,
+  so Marketplace shows a download count for FMI Weather. The installed integration files are
+  unchanged, and manual installation now extracts that package.
+- Pull requests that raise the version publish a temporary `X.Y.Z-beta.N` pre-release for testing
+  on Home Assistant, removed when the pull request closes. Home Assistant offers these test builds
+  only if you enabled beta versions for FMI Weather.
+- Added a weather warnings screenshot to the README.
+- Updated the CI actions, the validator and base images, and the resolver bootstrap packages to
+  their latest releases.
 
 ## 1.4.0 - 2026-11-09
 

@@ -20,7 +20,8 @@ the canonical command policy for agents.
 | Format / formatting check | `make format` / `make format-check` |
 | Ruff and Pylint | `make lint` |
 | Mypy | `make type-check` |
-| Bandit / syntax / ShellCheck | `make bandit` / `make syntax` / `make shellcheck` |
+| Bandit / Python, shell, and JavaScript syntax / ShellCheck | `make bandit` / `make syntax` / `make shellcheck` |
+| Build and verify the `fmi.zip` release asset | `make release-zip` |
 | Fast/full offline tests | `make test-fast` / `make test-full` |
 | Prove socket blocking / confinement | `make test-network-block` / `make confinement-test` |
 | Validators | `make validator-images`, then `make validate` |

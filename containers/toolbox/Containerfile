@@ -3,7 +3,7 @@
 
 # Project source is streamed into a private tmpfs at run time and is never
 # baked into either image stage.
-FROM docker.io/library/python@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f AS base
+FROM docker.io/library/python@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS base
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -12,6 +12,15 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONUNBUFFERED=1
 
 RUN useradd --create-home --uid 1000 --shell /bin/bash box
+
+# Node.js runs the release publication module in the offline suite. Both the
+# dev image and the resolver image, which runs the moving compatibility suite,
+# inherit it so both run the same tests.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install --yes \
+        --no-install-recommends \
+        nodejs \
+    && rm -rf /var/lib/apt/lists/*
 
 # The resolver cannot bootstrap from a lock it generates. This complete small
 # wheel-only tree is therefore pinned explicitly, matching the reference model.
@@ -23,7 +32,7 @@ RUN python -m pip install --quiet --only-binary=:all: \
         pip-tools==7.7.0 \
         build==1.6.1 \
         click==8.5.1 \
-        packaging==26.3 \
+        packaging==26.4 \
         pyproject-hooks==1.3.3 \
         wheel==0.48.0
 
@@ -35,7 +44,7 @@ WORKDIR /work
 ENTRYPOINT ["/usr/local/sbin/toolbox-entrypoint"]
 
 # All project-aware analysis and tests run from this hash-verified environment.
-# ShellCheck is the only required OS-level checker; project source is supplied
+# ShellCheck is its only additional OS-level checker; project source is supplied
 # at run time and is never copied into the image.
 FROM base AS dev
 

@@ -119,3 +119,20 @@ def test_rejects_exception_for_another_package_version(tmp_path: Path) -> None:
 
     assert result.returncode == 1
     assert "unexpected vulnerabilities" in result.stderr
+
+
+def test_accepted_orjson_findings_rely_on_the_meteorjson_redirect() -> None:
+    """Accept vulnerable orjson only while importing orjson runs the patched meteorjson."""
+    config = json.loads(
+        (ROOT / ".github" / "dependency-audit-exceptions.json").read_text(encoding="utf-8")
+    )
+    for exception in config["exceptions"]:
+        if exception["package"] != "orjson":
+            continue
+        result = subprocess.run(
+            [sys.executable, "-c", "import orjson; print(orjson.__name__)"],
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        assert result.stdout.strip() == "meteorjson"
