@@ -13,13 +13,15 @@ moving-channel rules are in
 1. Inspect `git status`, `.version`, `hacs.json`, root PEP 621 metadata, manifest requirements,
    audit exceptions, and relevant `TODO.md` items. Keep unrelated work out of the refresh.
 2. Confirm the new stable Home Assistant release and the `pytest-homeassistant` test helper that
-   Home Assistant publishes with the same version from authoritative metadata. Update only their
-   direct PEP 621 selections, always to the same version. The helper pins test tools such as
-   `pytest` and `pytest-asyncio` exactly; when the lock reports a conflict with a direct selection,
-   align only that selection to the helper's version. If Python requirements changed, review the
-   immutable Python image separately. Do not copy versions into runtime code, tests, or `hacs.json`.
-3. Run `make lock`, review every changed pin/hash, then run `make dev-build` and
-   `make freeze-check`.
+   Home Assistant publishes with the same version from authoritative metadata. Update their direct
+   PEP 621 selections, always to the same version. The helper pins test tools such as `pytest` and
+   `pytest-asyncio` exactly; when the lock reports a conflict with a direct selection, align that
+   selection to the helper's version. In the same refresh, move the project-owned tooling to its
+   latest releases as the update policy in [the dependency runbook](DEPENDENCIES.md) requires. If
+   Python requirements changed, review the immutable Python image separately. Do not copy versions
+   into runtime code, tests, or `hacs.json`.
+3. Run `make refresh-dependencies`, review every changed pin/hash, require `make dependency-cooldown`
+   to pass, then run `make dev-build` and `make freeze-check`.
 4. Run `make audit-raw`, classify every finding, update only exact owner-approved exceptions and
    their removal triggers, then require `make audit` and `make licenses` review.
 5. Update only affected maintenance rationale/runbooks and current contract assertions/evidence,

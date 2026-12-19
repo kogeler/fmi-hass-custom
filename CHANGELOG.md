@@ -13,8 +13,8 @@ All notable changes to this project are documented in this file.
 
 ### Security
 
-- Development environment only: updated filelock and pip to fixed releases, and accepted four orjson
-  advisories that Home Assistant itself mitigates. The installed integration is not affected.
+- Development environment only: updated filelock, pip, and pip-licenses to fixed releases, and
+  accepted four orjson advisories that Home Assistant mitigates. The integration is unaffected.
 
 ### Development and maintenance
 
@@ -22,7 +22,8 @@ All notable changes to this project are documented in this file.
   installation extracts that package. The installed files are unchanged.
 - Release pull requests publish temporary `X.Y.Z-beta.N` test builds, offered by Home Assistant
   only if you enabled beta versions for FMI Weather.
-- Updated the development reference to the latest Home Assistant and refreshed CI tooling.
+- Updated the development reference to the latest Home Assistant and the tooling to its newest
+  releases. New tool releases now wait ten days unless they fix a vulnerability; Dependabot is off.
 - CI accepts pull requests that keep the version and fills pull request descriptions from this
   changelog.
 - Added a weather warnings screenshot to the README.

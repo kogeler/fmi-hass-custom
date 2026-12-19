@@ -1,0 +1,9 @@
+{
+  "exceptions": [
+    {
+      "package": "pip-licenses",
+      "version": "6.0.2",
+      "reason": "Security fix for path traversal (CWE-22) in RECORD metadata handling; no advisory published"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ the canonical command policy for agents.
 | Prove socket blocking / confinement | `make test-network-block` / `make confinement-test` |
 | Validators | `make validator-images`, then `make validate` |
 | Dependency audit/licenses/snapshot | `make audit` / `make licenses` / `make dependency-snapshot` |
+| Release-age cooldown and available updates | `make dependency-cooldown` |
 | Stable/prerelease compatibility | `make compatibility-stable` / `make compatibility-prerelease` |
 | Public live FMI | `make live` |
 | Complete local/CI graph | `make check` / `make ci` |

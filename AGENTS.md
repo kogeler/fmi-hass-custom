@@ -91,6 +91,7 @@ artifact rules, then use that target. Read-only host inspection with tools such 
 | Live FMI probes | `make live` |
 | Stable / prerelease drift | `make compatibility-stable` / `make compatibility-prerelease` |
 | Reviewed vulnerability policy / raw inventory | `make audit` / `make audit-raw` |
+| Release-age cooldown and available updates | `make dependency-cooldown` |
 | License inventory | `make licenses` |
 | Build all three Dependency Submission manifests | `make dependency-snapshot` |
 | Build and verify the `fmi.zip` release asset | `make release-zip` |
@@ -151,7 +152,10 @@ its Home Assistant test evidence before implementation is considered complete.
 Follow `docs/contracts/DEPENDENCIES.md`, `docs/contracts/COMPATIBILITY_SECURITY.md`, and
 `docs/contracts/CI.md` for normative dependency, support, privacy, workflow, version, and
 publication requirements. Operational procedures are in `docs/maintenance/DEVELOPMENT.md`,
-`DEPENDENCIES.md`, `CI.md`, `HACS_RELEASES.md`, and `HA_RELEASE_MAINTENANCE.md`. Review both
+`DEPENDENCIES.md`, `CI.md`, `HACS_RELEASES.md`, and `HA_RELEASE_MAINTENANCE.md`. On every Home
+Assistant refresh and release, move project-owned tooling to its newest releases that are at least
+ten days old, under the update policy in `docs/maintenance/DEPENDENCIES.md` and `DEP-009`; security
+fixes skip that cooldown, and Home Assistant's own pins follow Home Assistant. Review both
 vulnerability and license results. Never publish manually.
 
 ## Working Protocol

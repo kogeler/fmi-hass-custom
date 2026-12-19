@@ -20,6 +20,7 @@ SYSTEM_PYTHON ?= python3
 COMPILE := --quiet --strip-extras --allow-unsafe --generate-hashes
 LOCK_UPGRADE ?=
 VERSION_ARGS ?=
+COOLDOWN_DAYS ?= 10
 
 PYTEST_WORKERS ?= auto
 PYTEST_XDIST := -n $(PYTEST_WORKERS) --dist=worksteal
@@ -45,7 +46,7 @@ include make/container.mk
 	format-check lint type-check bandit syntax shellcheck test-fast test-full \
 	test-network-block coverage-report confinement-test version-check version-sync \
 	validate validate-local validate-actions validate-hassfest validate-hacs live \
-	compatibility-stable compatibility-prerelease audit audit-raw licenses outdated \
+	compatibility-stable compatibility-prerelease audit audit-raw dependency-cooldown licenses outdated \
 	validator-image-actionlint validator-image-hassfest validator-image-hacs \
 	validator-images dependency-snapshot release-notes release-zip check ci clean
 
@@ -69,6 +70,8 @@ help:
 		'make validator-images' \
 		'                   Pull immutable external validator images' \
 		'make audit         Enforce reviewed dependency vulnerability exceptions' \
+		'make dependency-cooldown' \
+		'                   Check new pins against the release-age cooldown' \
 		'make licenses      Print the installed dependency license inventory' \
 		'make dependency-snapshot' \
 		'                   Build all three GitHub dependency manifests offline' \
@@ -328,6 +331,9 @@ audit: toolbox-image
 
 audit-raw: toolbox-image
 	$(BOX_RUN_ONLINE) python -m pip_audit --local --strict
+
+dependency-cooldown: toolbox-image
+	$(BOX_RUN_ONLINE) python .github/scripts/dependency_cooldown.py --days $(COOLDOWN_DAYS)
 
 licenses: toolbox-image
 	$(BOX_RUN) python -m piplicenses --format=markdown

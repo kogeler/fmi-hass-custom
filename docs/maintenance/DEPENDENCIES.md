@@ -11,6 +11,46 @@ The authoritative direct selections live only in root `pyproject.toml` and
 three generated locks record resolved selections. Do not copy that mutable inventory into
 documentation.
 
+## Update Policy
+
+The maintaining agent owns every version update; no dependency bot opens version updates, because
+the hash locks are generated only by `make lock` and the Home Assistant pins cannot be separated
+from the rest of one shared environment (`DEP-009`). Versions fall into three groups.
+
+- **Home Assistant pins.** `homeassistant`, the `pytest-homeassistant` test helper of the same
+  version, the test tools that helper pins exactly, every version Home Assistant itself fixes, and
+  the hassfest and HACS validator images follow the reference release without a cooldown. Change
+  them only through [the Home Assistant refresh](HA_RELEASE_MAINTENANCE.md); never select a
+  different version beside them.
+- **Project-owned tooling.** Every other direct development selection, Ruff, transitive packages
+  that Home Assistant does not pin, the resolver bootstrap, GitHub Actions, and the toolbox Python
+  image exist only for this repository's scripts, checks, and tests. On every Home Assistant
+  refresh and every release, move each one to its newest release that is at least ten days old and
+  resolves together with the Home Assistant pins, without waiting for a specific reason.
+- **Integration runtime requirements.** The packages the manifest declares are installed on every
+  user's Home Assistant. Update them deliberately as a release-bearing change under `DEP-001`, not
+  as part of a tooling refresh; the cooldown report lists them only for information.
+
+A release that fixes a vulnerability skips the cooldown and is taken as soon as it exists. The
+cooldown check recognizes it when the newest release outside the cooldown has an OSV advisory that
+the fix removes; a fix without a published advisory needs an exact entry with its reason in
+`.github/dependency-cooldown-exceptions.json`, which expires once the cooldown has passed.
+
+Refresh the project-owned tooling in this order:
+
+1. Run `make dependency-cooldown`. Its `update available` lines name each project-owned direct
+   selection and resolver bootstrap pin that has a newer release past the cooldown.
+2. Raise those selections in the owning PEP 621 manifest or the Containerfile. Read the release
+   notes of major updates and fix new lint or type findings in the same change.
+3. Run `make refresh-dependencies`, then `make dependency-cooldown` again. Hold each reported
+   violation with the `make lock` command it prints, and repeat until it passes.
+4. Check GitHub Actions and the toolbox Python image by hand: take the newest action release
+   published at least ten days ago, and the newest Python patch release at least ten days old in
+   its current flavour, whose latest image rebuild may be newer because rebuilds carry operating
+   system security updates.
+5. Hold a version back only while the newest one conflicts with a Home Assistant pin or fails a
+   gate, and record that hold and its removal trigger in `TODO.md`.
+
 ## Dependency Change Procedure
 
 1. Change only the owning PEP 621 project manifest; synchronize integration runtime requirements
@@ -18,7 +58,7 @@ documentation.
    that Home Assistant core also pins. Decide any HACS-floor and release metadata change before
    final verification.
 2. Run `make refresh-dependencies` or `make lock` and review every changed direct/transitive pin,
-   hash, source distribution, and audience.
+   hash, source distribution, and audience; then require `make dependency-cooldown` to pass.
 3. Run `make dev-build` and `make freeze-check`; the image build includes `pip check`.
 4. Run `make dependency-snapshot` and inspect all three generated manifest counts/scopes.
 5. Run `make audit-raw`, classify every finding, update only owner-approved exact exceptions and

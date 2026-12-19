@@ -24,7 +24,7 @@ For a release PR and its `master` push:
    that the published Release carries `fmi.zip`.
 8. Confirm the PR test build published one pre-release for the release PR head, and that merging
    removed it and its tag.
-9. Confirm pip and GitHub-Actions Dependabot entries recognize their owned manifests.
+9. Confirm `make dependency-cooldown` passed for the release candidate.
 
 ## Recommended `master` Protection
 

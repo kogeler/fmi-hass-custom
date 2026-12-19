@@ -269,6 +269,7 @@ def test_make_target_surface_has_no_legacy_or_duplicate_execution_path() -> None
         "compatibility-stable",
         "confinement-test",
         "coverage-report",
+        "dependency-cooldown",
         "dependency-snapshot",
         "dev-build",
         "doctor",
