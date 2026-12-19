@@ -3,18 +3,20 @@
 
 """Enforce the release-age cooldown for project-owned Python dependencies (DEP-009).
 
-Every pinned Python version that is not fixed by Home Assistant or its test helper must have been
-published at least the cooldown period ago when it enters the repository. A security fix is
-exempt: a newer pin is accepted when the newest release outside the cooldown has an OSV advisory
-that the pin no longer has, or when the exact pin is a reviewed entry in the exceptions file.
-Exceptions that no longer match a new pin inside the cooldown are stale and fail. Pins already on
-the published base branch are not judged again. The report also lists project-owned selections
-that can move to a newer release past the cooldown.
+Every pinned Python version that is not fixed by Home Assistant, its bundled integrations, or its
+test helper must have been published at least the cooldown period ago when it enters the
+repository. A security fix is exempt: a newer pin is accepted when the newest release outside the
+cooldown has an OSV advisory that the pin no longer has, or when the exact pin is a reviewed entry
+in the exceptions file. Exceptions that no longer match a new pin inside the cooldown are stale and
+fail. Pins already on the published base branch are not judged again. The report also lists
+project-owned selections that can move to a newer release past the cooldown.
 """
 
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
+import importlib.util
 import json
 import re
 import sys
@@ -184,6 +186,35 @@ def home_assistant_pins(index: Index, development_lock: dict[str, str]) -> set[s
     return pinned
 
 
+def bundled_integration_pins(components: Path) -> set[str]:
+    """Return the packages that integrations bundled with Home Assistant pin exactly."""
+    pinned: set[str] = set()
+    for path in components.glob("*/manifest.json"):
+        for item in json.loads(path.read_text(encoding="utf-8")).get("requirements", []):
+            try:
+                requirement = Requirement(item)
+            except InvalidRequirement:
+                continue
+            if any(specifier.operator == "==" for specifier in requirement.specifier):
+                pinned.add(canonicalize_name(requirement.name))
+    return pinned
+
+
+def installed_components(expected_version: str) -> Path:
+    """Return the bundled integrations of the installed reference Home Assistant."""
+    try:
+        installed = importlib.metadata.version("homeassistant")
+        spec = importlib.util.find_spec("homeassistant")
+    except importlib.metadata.PackageNotFoundError as err:
+        raise CooldownError("Home Assistant is not installed in this environment") from err
+    if installed != expected_version or spec is None or spec.origin is None:
+        raise CooldownError(
+            f"installed Home Assistant {installed} does not match the locked {expected_version}; "
+            "rebuild the toolbox"
+        )
+    return Path(spec.origin).parent / "components"
+
+
 def newest_eligible(releases: Iterable[Release], cutoff: datetime) -> Release | None:
     """Return the newest release published before the cutoff."""
     eligible = [release for release in releases if release.uploaded <= cutoff]
@@ -305,6 +336,7 @@ def run(
     base_url: str,
     now: datetime,
     days: int,
+    components: Path | None = None,
 ) -> Result:
     """Collect pins, read release metadata, and evaluate the cooldown."""
     cutoff = now - timedelta(days=days)
@@ -317,7 +349,11 @@ def run(
 
     reviewed = load_exceptions(root / EXCEPTIONS)
     index = Index(fetch)
-    exempt = home_assistant_pins(index, current["requirements-dev.txt"])
+    development = current["requirements-dev.txt"]
+    exempt = home_assistant_pins(index, development)
+    if components is None:
+        components = installed_components(development["homeassistant"])
+    exempt |= bundled_integration_pins(components)
     names = {name for pins in (*current.values(), *selections.values()) for name in pins}
     releases = _release_map(index, names - exempt)
     return evaluate(

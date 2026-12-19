@@ -129,9 +129,23 @@ HA_RELEASES = {
 }
 
 
-def _run(tmp_path: Path, index: FakeIndex, **repository: Any) -> Any:
+def _run(
+    tmp_path: Path,
+    index: FakeIndex,
+    *,
+    bundled: dict[str, list[str]] | None = None,
+    **repository: Any,
+) -> Any:
     root, _ = _repository(tmp_path, **repository)
-    return COOLDOWN.run(root, fetch=index, base_url=BASE_URL, now=NOW, days=10)
+    components = tmp_path / "components"
+    for domain, requirements in (bundled or {}).items():
+        (components / domain).mkdir(parents=True)
+        (components / domain / "manifest.json").write_text(
+            json.dumps({"domain": domain, "requirements": requirements}), encoding="utf-8"
+        )
+    return COOLDOWN.run(
+        root, fetch=index, base_url=BASE_URL, now=NOW, days=10, components=components
+    )
 
 
 def test_new_pin_inside_the_cooldown_is_a_violation(tmp_path: Path) -> None:
@@ -276,14 +290,14 @@ def test_bootstrap_and_lint_pins_are_judged_and_reported(tmp_path: Path) -> None
             **HA_RELEASES,
             "ruff": {"0.16.1": _files(60), "0.17.0": _files(20), "0.17.8": _files(2)},
             "wheel": {"0.48.0": _files(90), "0.49.0": _files(1)},
-            "xmltodict": {"1.0.4": _files(200), "1.1.0": _files(30)},
+            "fmi-weather-client": {"1.0.0": _files(200), "1.1.0": _files(30)},
         }
     )
     result = _run(
         tmp_path,
         index,
         dev=HA_DEV,
-        runtime={"xmltodict": "1.0.4"},
+        runtime={"fmi-weather-client": "1.0.0"},
         lint={"ruff": "0.16.1"},
         bootstrap={"wheel": "0.49.0"},
     )
@@ -292,8 +306,33 @@ def test_bootstrap_and_lint_pins_are_judged_and_reported(tmp_path: Path) -> None
         ("containers/toolbox/Containerfile", "wheel")
     ]
     assert ("lint", "ruff", "0.16.1", "0.17.0") in result.updates
-    assert ("runtime", "xmltodict", "1.0.4", "1.1.0") in result.updates
+    assert ("runtime", "fmi-weather-client", "1.0.0", "1.1.0") in result.updates
     assert not [update for update in result.updates if update[1] in HA_DEV]
+
+
+def test_packages_pinned_by_bundled_integrations_follow_home_assistant(tmp_path: Path) -> None:
+    """A runtime package that a bundled integration pins is never offered as an update."""
+    index = FakeIndex(
+        {**HA_RELEASES, "xmltodict": {"1.0.4": _files(200), "1.1.1": _files(1)}},
+    )
+    result = _run(
+        tmp_path,
+        index,
+        bundled={"startca": ["xmltodict==1.0.4"], "other": ["not a requirement ==="]},
+        dev={**HA_DEV, "xmltodict": "1.1.1"},
+        runtime={"xmltodict": "1.0.4"},
+    )
+
+    assert result.findings == []
+    assert not [update for update in result.updates if update[1] == "xmltodict"]
+
+
+def test_installed_home_assistant_must_match_the_lock() -> None:
+    """A stale toolbox cannot supply the bundled integration pins of another release."""
+    with pytest.raises(COOLDOWN.CooldownError, match="does not match the locked 0.0.1"):
+        COOLDOWN.installed_components("0.0.1")
+    components = COOLDOWN.installed_components(COOLDOWN.importlib.metadata.version("homeassistant"))
+    assert COOLDOWN.bundled_integration_pins(components)
 
 
 def test_prereleases_and_yanked_releases_are_never_eligible() -> None:

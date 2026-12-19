@@ -18,18 +18,21 @@ the hash locks are generated only by `make lock` and the Home Assistant pins can
 from the rest of one shared environment (`DEP-009`). Versions fall into three groups.
 
 - **Home Assistant pins.** `homeassistant`, the `pytest-homeassistant` test helper of the same
-  version, the test tools that helper pins exactly, every version Home Assistant itself fixes, and
-  the hassfest and HACS validator images follow the reference release without a cooldown. Change
-  them only through [the Home Assistant refresh](HA_RELEASE_MAINTENANCE.md); never select a
-  different version beside them.
+  version, the test tools that helper pins exactly, every version Home Assistant or its bundled
+  integrations fix, and the hassfest and HACS validator images follow the reference release without
+  a cooldown. This includes runtime requirements shared with Home Assistant, which stay at its
+  version under `DEP-001`. Change them only through
+  [the Home Assistant refresh](HA_RELEASE_MAINTENANCE.md); never select a different version beside
+  them.
 - **Project-owned tooling.** Every other direct development selection, Ruff, transitive packages
   that Home Assistant does not pin, the resolver bootstrap, GitHub Actions, and the toolbox Python
   image exist only for this repository's scripts, checks, and tests. On every Home Assistant
   refresh and every release, move each one to its newest release that is at least ten days old and
   resolves together with the Home Assistant pins, without waiting for a specific reason.
-- **Integration runtime requirements.** The packages the manifest declares are installed on every
-  user's Home Assistant. Update them deliberately as a release-bearing change under `DEP-001`, not
-  as part of a tooling refresh; the cooldown report lists them only for information.
+- **Integration-owned runtime requirements.** Manifest requirements that Home Assistant does not
+  pin are installed on every user's Home Assistant. Update them deliberately as a release-bearing
+  change under `DEP-001`, not as part of a tooling refresh; the cooldown report lists them only for
+  information.
 
 A release that fixes a vulnerability skips the cooldown and is taken as soon as it exists. The
 cooldown check recognizes it when the newest release outside the cooldown has an OSV advisory that

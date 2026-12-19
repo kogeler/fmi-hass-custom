@@ -112,21 +112,26 @@ against AST function/class scopes from the same full-run coverage JSON.
 
 ### `DEP-009` — Project-owned updates wait out a release-age cooldown
 
-**Contract:** Versions that Home Assistant or its same-version test helper pin exactly, and the
-hassfest and HACS validator images, MUST follow the reference Home Assistant release without a
-cooldown. Every other pinned version MUST have been published at least ten days before it enters
-the repository, unless it fixes a vulnerability: a release that removes an OSV advisory of the
-newest release outside the cooldown, or an exact owner-reviewed entry in
+**Contract:** Versions that Home Assistant, its bundled integrations, or its same-version test
+helper pin exactly, and the hassfest and HACS validator images, MUST follow the reference Home
+Assistant release without a cooldown; a runtime requirement shared with Home Assistant therefore
+moves only with it under `DEP-001`. Every other pinned version MUST have been published at least
+ten days before it enters the repository, unless it fixes a vulnerability: a release that removes
+an OSV advisory of the newest release outside the cooldown, or an exact owner-reviewed entry in
 `.github/dependency-cooldown-exceptions.json`, MAY enter at once. `make dependency-cooldown` MUST
 judge every lock and resolver bootstrap pin that differs from the published base branch, fail on a
-violation or a stale exception, and list project-owned selections that can move to a newer release
-past the cooldown. Repository dependency bots MUST NOT open version updates.
+violation or a stale exception, never suggest holding a pin below the base, and list project-owned
+selections that can move to a newer release past the cooldown. Repository dependency bots MUST NOT
+open version updates.
 
 **Evidence:**
 
 - [`test_new_pin_inside_the_cooldown_is_a_violation`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_new_pin_inside_the_cooldown_is_a_violation`
 - [`test_old_releases_and_pins_already_on_the_base_pass`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_old_releases_and_pins_already_on_the_base_pass`
 - [`test_home_assistant_pins_are_exempt`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_home_assistant_pins_are_exempt`
+- [`test_packages_pinned_by_bundled_integrations_follow_home_assistant`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_packages_pinned_by_bundled_integrations_follow_home_assistant`
+- [`test_installed_home_assistant_must_match_the_lock`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_installed_home_assistant_must_match_the_lock`
+- [`test_hold_never_goes_below_the_base_pin`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_hold_never_goes_below_the_base_pin`
 - [`test_security_fix_inside_the_cooldown_is_accepted`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_security_fix_inside_the_cooldown_is_accepted`
 - [`test_release_without_a_fixed_advisory_stays_inside_the_cooldown`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_release_without_a_fixed_advisory_stays_inside_the_cooldown`
 - [`test_reviewed_security_fix_without_an_advisory_is_accepted`](../../tests/test_dependency_cooldown.py) — `tests/test_dependency_cooldown.py::test_reviewed_security_fix_without_an_advisory_is_accepted`
